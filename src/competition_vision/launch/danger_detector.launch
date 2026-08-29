@@ -1,0 +1,24 @@
+<launch>
+  <arg name="yolo_python" default="/home/robot/YOLOv8/venv/bin/python"/>
+  <arg name="model_path" default="/home/robot/YOLOv8/runs/detect/train_v2/weights/best.pt"/>
+  <arg name="input_topic" default="/real_sense/rgb/image_raw"/>
+  <arg name="annotated_topic" default="/yolo/annotated"/>
+  <arg name="detections_topic" default="/yolo/detections"/>
+  <arg name="conf_threshold" default="0.50"/>
+  <arg name="device" default="0"/>
+  <arg name="image_encoding" default="rgb8"/>
+
+  <!-- catkin_install_python 生成的 relay 脚本 shebang 是系统 python，找不到
+       ultralytics；这里用 launch-prefix 强制用 YOLO 虚拟环境的 python 运行。 -->
+  <node pkg="competition_vision" type="danger_detector.py"
+        name="yolo_danger_detector" output="screen" required="true"
+        launch-prefix="$(arg yolo_python)">
+    <param name="model_path" value="$(arg model_path)"/>
+    <param name="input_topic" value="$(arg input_topic)"/>
+    <param name="annotated_topic" value="$(arg annotated_topic)"/>
+    <param name="detections_topic" value="$(arg detections_topic)"/>
+    <param name="conf_threshold" value="$(arg conf_threshold)"/>
+    <param name="device" value="$(arg device)"/>
+    <param name="image_encoding" value="$(arg image_encoding)"/>
+  </node>
+</launch>

@@ -1,0 +1,75 @@
+# 纯门洞检测器：输入必须是未经过导航 inflation 的原始 OccupancyGrid。
+# FREE / OCCUPIED / UNKNOWN 始终三态分离，UNKNOWN 不能成为墙体证据。
+free_threshold: 20
+occupied_threshold: 65
+
+# 门洞净宽和墙体厚度。
+minimum_gate_width: 0.55
+maximum_doorway_width: 2.05
+maximum_wall_thickness: 0.45
+
+# 门洞两端都必须沿同一面墙向外观察到至少 2 m 的真实 OCCUPIED 墙段。
+minimum_wall_length: 2.0
+wall_support_occupancy_ratio: 0.85
+maximum_wall_support_gap: 0.15
+minimum_wall_elongation: 4.0
+wall_angle_tolerance_deg: 12.0
+# 实际使用 max(该值, 2.5 * map_resolution)，兼容栅格化和 SLAM 抖动。
+collinear_tolerance: 0.12
+
+# 门洞矩形内部必须主要是已知自由空间。
+minimum_gap_free_ratio: 0.80
+maximum_gap_unknown_ratio: 0.10
+maximum_gap_occupied_ratio: 0.03
+
+# 同一门洞的相邻栅格候选只保留一个。
+doorway_merge_distance: 0.35
+doorway_merge_width_tolerance: 0.30
+
+# 门洞检测与区域构建相互独立。当前验证阶段使用所有稳定门洞切割自由空间，
+# 仅用于保留 Region 地图和 RViz 显示。
+minimum_region_area: 2.0
+# 代价地图中的墙角会因墙厚/膨胀呈圆角，门洞中心线处的自由开口可能比检测
+# 到的门宽更宽。切割线向两端各延伸一个最大墙厚，确保端点进入真实墙体，
+# 避免出生区域绕过主入口切割线与大厅错误连通。
+cut_endpoint_extension: 0.60
+
+# 区域语义以出生坐标为 ROOT 种子。ROOT 通过确认门洞到达的主入口侧区域为
+# COMMON；其余区域中，唯一邻接区域数等于 1 的为 ROOM，大于 1 的为 COMMON，
+# 孤立区域暂按 COMMON。root_x/root_y 应与机器人真实出生位姿一致。
+root_floor_id: 0
+root_x: 0.0
+root_y: -3.2
+root_search_radius: 1.0
+
+# 强几何证据单帧确认；短暂漏检继续保留，连续漏检 3 次后删除。
+update_period: 0.25
+gate_confirmation_updates: 1
+gate_maximum_missed_updates: 3
+gate_match_distance: 0.35
+region_overlap_ratio: 0.20
+
+visualization_stride: 2
+region_circle_diameter: 0.50
+topology_connection_width: 0.07
+floor_0_z: 0.0
+floor_1_z: 2.6
+floor_2_z: 5.2
+
+floor_0_map_topic: /competition_slam/global_costmap_map
+floor_1_map_topic: /competition_slam/floor_1/global_costmap_map
+floor_2_map_topic: /competition_slam/floor_2/global_costmap_map
+floor_0_region_topic: /competition_topology/floor_0/region_map
+floor_1_region_topic: /competition_topology/floor_1/region_map
+floor_2_region_topic: /competition_topology/floor_2/region_map
+floor_0_gateway_topic: /competition_topology/floor_0/gateways
+floor_1_gateway_topic: /competition_topology/floor_1/gateways
+floor_2_gateway_topic: /competition_topology/floor_2/gateways
+floor_0_region_label_topic: /competition_topology/floor_0/region_labels
+floor_1_region_label_topic: /competition_topology/floor_1/region_labels
+floor_2_region_label_topic: /competition_topology/floor_2/region_labels
+floor_0_graph_topic: /competition_topology/floor_0/region_graph
+floor_1_graph_topic: /competition_topology/floor_1/region_graph
+floor_2_graph_topic: /competition_topology/floor_2/region_graph
+marker_topic: /competition_topology/markers
+status_topic: /competition_topology/status

@@ -1,0 +1,59 @@
+<launch>
+  <!-- Baseline only: do not launch competition_exploration/explore.launch at
+       the same time, otherwise two exploration policies will compete. -->
+  <arg name="robot_base_frame" default="base"/>
+  <arg name="source_costmap_topic" default="/global_costmap/costmap/costmap"/>
+  <arg name="costmap_topic"
+       default="/competition_exploration/explore_lite_costmap"/>
+  <arg name="costmap_updates_topic"
+       default="/competition_exploration/explore_lite_unused_updates"/>
+  <arg name="goal_topic" default="/move_base_simple/goal"/>
+  <arg name="move_base_action" default="move_base"/>
+
+  <!-- Keep the upstream policy inside the building.  The source costmap also
+       contains the exterior birth area, which otherwise dominates its gain. -->
+  <node pkg="competition_exploration"
+        type="explore_lite_map_filter_node"
+        name="explore_lite_map_filter" output="screen" required="true">
+    <param name="input_topic" value="$(arg source_costmap_topic)"/>
+    <param name="output_topic" value="$(arg costmap_topic)"/>
+    <param name="minimum_x" value="-9.50"/>
+    <param name="maximum_x" value="9.50"/>
+    <param name="minimum_y" value="0.00"/>
+    <param name="maximum_y" value="35.91"/>
+    <param name="birth_minimum_y" value="-3.50"/>
+    <param name="birth_half_width" value="2.00"/>
+    <param name="outside_value" value="100"/>
+  </node>
+
+  <node pkg="competition_exploration"
+        type="explore_lite_move_base_adapter_node"
+        name="explore_lite_move_base_adapter" output="screen"
+        required="true">
+    <param name="action_name" value="$(arg move_base_action)"/>
+    <param name="goal_topic" value="$(arg goal_topic)"/>
+    <param name="cancel_topic"
+           value="/competition_navigation/cancel_goal"/>
+    <param name="planning_status_topic" value="/planning/status"/>
+    <param name="global_planner_status_topic"
+           value="/competition_navigation/cost_aware_astar_status"/>
+    <param name="abort_on_global_plan_failure" value="true"/>
+  </node>
+
+  <!-- These are the upstream explore_lite defaults with only SimEnv topic,
+       frame and conservative A1 timing/size adaptations. -->
+  <node pkg="explore_lite" type="explore" name="explore_lite_baseline"
+        output="screen" required="true">
+    <param name="robot_base_frame" value="$(arg robot_base_frame)"/>
+    <param name="costmap_topic" value="$(arg costmap_topic)"/>
+    <param name="costmap_updates_topic" value="$(arg costmap_updates_topic)"/>
+    <param name="visualize" value="true"/>
+    <param name="planner_frequency" value="0.5"/>
+    <param name="progress_timeout" value="30.0"/>
+    <param name="potential_scale" value="3.0"/>
+    <param name="orientation_scale" value="0.0"/>
+    <param name="gain_scale" value="1.0"/>
+    <param name="transform_tolerance" value="0.5"/>
+    <param name="min_frontier_size" value="0.75"/>
+  </node>
+</launch>

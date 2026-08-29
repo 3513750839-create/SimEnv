@@ -1,0 +1,674 @@
+Panels:
+  - Class: rviz/Displays
+    Help Height: 78
+    Name: 显示
+    Property Tree Widget:
+      Expanded:
+        - /TF 坐标系1/Tree1
+        - /拓扑区域与门1/Namespaces1
+      Splitter Ratio: 0.4529411792755127
+    Tree Height: 240
+  - Class: rviz/Views
+    Expanded:
+      - /Current View1
+    Name: 视角
+    Splitter Ratio: 0.5
+  - Class: rviz/Time
+    Name: 仿真时间
+    SyncMode: 0
+    SyncSource: Image
+Preferences:
+  PromptSaveOnExit: true
+Toolbars:
+  toolButtonStyle: 2
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.3499999940395355
+      Cell Size: 1
+      Class: rviz/Grid
+      Color: 100; 100; 100
+      Enabled: true
+      Line Style:
+        Line Width: 0.029999999329447746
+        Value: Lines
+      Name: 地面网格
+      Normal Cell Count: 0
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Plane: XY
+      Plane Cell Count: 50
+      Reference Frame: odom
+      Value: true
+    - Alpha: 1
+      Class: rviz/Map
+      Color Scheme: map
+      Draw Behind: true
+      Enabled: true
+      Name: 一楼代价地图白色底层
+      Topic: /competition_slam/floor_0/costmap_display
+      Unreliable: false
+      Use Timestamp: false
+      Value: true
+    - Alpha: 1
+      Class: rviz/Map
+      Color Scheme: map
+      Draw Behind: true
+      Enabled: true
+      Name: 二楼代价地图白色底层
+      Topic: /competition_slam/floor_1/costmap_display
+      Unreliable: false
+      Use Timestamp: false
+      Value: true
+    - Alpha: 1
+      Class: rviz/Map
+      Color Scheme: map
+      Draw Behind: true
+      Enabled: true
+      Name: 三楼代价地图白色底层
+      Topic: /competition_slam/floor_2/costmap_display
+      Unreliable: false
+      Use Timestamp: false
+      Value: true
+    - Alpha: 1
+      Class: rviz/RobotModel
+      Collision Enabled: false
+      Enabled: true
+      Links:
+        All Links Enabled: true
+        Expand Joint Details: false
+        Expand Link Details: false
+        Expand Tree: false
+        FL_calf:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        FL_foot:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        FL_hip:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        FL_thigh:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        FL_thigh_shoulder:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        FR_calf:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        FR_foot:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        FR_hip:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        FR_thigh:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        FR_thigh_shoulder:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        Link Tree Style: Links in Alphabetic Order
+        RL_calf:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        RL_foot:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        RL_hip:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        RL_thigh:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        RL_thigh_shoulder:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        RR_calf:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        RR_foot:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        RR_hip:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        RR_thigh:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        RR_thigh_shoulder:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        base:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        imu_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        laser_livox:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        livox_imu_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        real_sense:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        real_sense_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        trunk:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+      Name: A1 机器人
+      Robot Description: robot_description
+      TF Prefix: ""
+      Update Interval: 0
+      Value: true
+      Visual Enabled: true
+    - Class: rviz/TF
+      Enabled: true
+      Filter (blacklist): ""
+      Filter (whitelist): ""
+      Frame Timeout: 15
+      Frames:
+        All Enabled: false
+        FL_calf:
+          Value: false
+        FL_foot:
+          Value: false
+        FL_hip:
+          Value: false
+        FL_thigh:
+          Value: false
+        FL_thigh_shoulder:
+          Value: false
+        FR_calf:
+          Value: false
+        FR_foot:
+          Value: false
+        FR_hip:
+          Value: false
+        FR_thigh:
+          Value: false
+        FR_thigh_shoulder:
+          Value: false
+        RL_calf:
+          Value: false
+        RL_foot:
+          Value: false
+        RL_hip:
+          Value: false
+        RL_thigh:
+          Value: false
+        RL_thigh_shoulder:
+          Value: false
+        RR_calf:
+          Value: false
+        RR_foot:
+          Value: false
+        RR_hip:
+          Value: false
+        RR_thigh:
+          Value: false
+        RR_thigh_shoulder:
+          Value: false
+        base:
+          Value: false
+        competition_floor_scan:
+          Value: true
+        fastlio_odom:
+          Value: false
+        imu_link:
+          Value: false
+        laser_livox:
+          Value: false
+        livox_imu_link:
+          Value: false
+        map:
+          Value: true
+        odom:
+          Value: true
+        real_sense:
+          Value: false
+        real_sense_optical_frame:
+          Value: false
+        scan_sliding_map:
+          Value: true
+        trunk:
+          Value: true
+      Marker Alpha: 1
+      Marker Scale: 3
+      Name: TF 坐标系
+      Show Arrows: false
+      Show Axes: true
+      Show Names: false
+      Tree:
+        map:
+          odom:
+            base:
+              laser_livox:
+                livox_imu_link:
+                  {}
+              real_sense:
+                real_sense_optical_frame:
+                  {}
+              trunk:
+                FL_hip:
+                  FL_thigh:
+                    FL_calf:
+                      FL_foot:
+                        {}
+                  FL_thigh_shoulder:
+                    {}
+                FR_hip:
+                  FR_thigh:
+                    FR_calf:
+                      FR_foot:
+                        {}
+                  FR_thigh_shoulder:
+                    {}
+                RL_hip:
+                  RL_thigh:
+                    RL_calf:
+                      RL_foot:
+                        {}
+                  RL_thigh_shoulder:
+                    {}
+                RR_hip:
+                  RR_thigh:
+                    RR_calf:
+                      RR_foot:
+                        {}
+                  RR_thigh_shoulder:
+                    {}
+                imu_link:
+                  {}
+            competition_floor_scan:
+              {}
+            fastlio_odom:
+              {}
+            scan_sliding_map:
+              {}
+      Update Interval: 0
+      Value: true
+    - Alpha: 2
+      Buffer Length: 1
+      Class: rviz/Path
+      Color: 9; 239; 239
+      Enabled: true
+      Head Diameter: 0.30000001192092896
+      Head Length: 0.20000000298023224
+      Length: 0.30000001192092896
+      Line Style: Billboards
+      Line Width: 0.05000000074505806
+      Name: 校正后运动轨迹
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0.029999999329447746
+      Pose Color: 0; 255; 80
+      Pose Style: None
+      Queue Size: 1
+      Radius: 0.029999999329447746
+      Shaft Diameter: 0.10000000149011612
+      Shaft Length: 0.10000000149011612
+      Topic: /competition_slam/fastlio/corrected_path
+      Unreliable: false
+      Value: true
+    - Alpha: 0.800000011920929
+      Autocompute Intensity Bounds: true
+      Autocompute Value Bounds:
+        Max Value: 1
+        Min Value: 0
+        Value: true
+      Axis: Z
+      Channel Name: intensity
+      Class: rviz/PointCloud2
+      Color: 255; 0; 255
+      Color Transformer: FlatColor
+      Decay Time: 0
+      Enabled: true
+      Invert Rainbow: false
+      Max Color: 255; 70; 0
+      Min Color: 255; 70; 0
+      Name: SCAN三维局部占据
+      Position Transformer: XYZ
+      Queue Size: 2
+      Selectable: true
+      Size (Pixels): 3
+      Size (m): 0.05000000074505806
+      Style: Boxes
+      Topic: /grid_map/occupancy
+      Unreliable: false
+      Use Fixed Frame: true
+      Use rainbow: false
+      Value: true
+    - Alpha: 0.800000011920929
+      Autocompute Intensity Bounds: true
+      Autocompute Value Bounds:
+        Max Value: 1
+        Min Value: 0
+        Value: true
+      Axis: Z
+      Channel Name: intensity
+      Class: rviz/PointCloud2
+      Color: 9; 239; 239
+      Color Transformer: FlatColor
+      Decay Time: 0
+      Enabled: true
+      Invert Rainbow: false
+      Max Color: 255; 0; 255
+      Min Color: 255; 0; 255
+      Name: SCAN碰撞膨胀体
+      Position Transformer: XYZ
+      Queue Size: 2
+      Selectable: true
+      Size (Pixels): 3
+      Size (m): 0.05000000074505806
+      Style: Boxes
+      Topic: /grid_map/occupancy_inflate
+      Unreliable: false
+      Use Fixed Frame: true
+      Use rainbow: false
+      Value: true
+    - Class: rviz/Marker
+      Enabled: true
+      Marker Topic: /scan_planner_node/self_inflation
+      Name: A1双圆柱碰撞模型
+      Namespaces:
+        self_inflation: true
+      Queue Size: 10
+      Value: true
+    - Class: rviz/Marker
+      Enabled: true
+      Marker Topic: /competition_navigation/global_double_cylinder_footprint
+      Name: 全局代价地图双圆足迹
+      Namespaces:
+        {}
+      Queue Size: 10
+      Value: true
+    - Class: rviz/Marker
+      Enabled: true
+      Marker Topic: /scan_planner_node/optimal_list
+      Name: SCAN局部优化轨迹
+      Namespaces:
+        "": true
+      Queue Size: 10
+      Value: true
+    - Class: rviz/Marker
+      Enabled: true
+      Marker Topic: /scan_planner_node/a_star_list
+      Name: SCAN局部搜索路径
+      Namespaces:
+        "": true
+      Queue Size: 10
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /competition_topology/markers
+      Name: 拓扑区域与门
+      Namespaces:
+        topology_connections: true
+        topology_doorway_labels: true
+        topology_doorways: true
+        topology_region_centers: true
+        topology_region_labels: true
+        topology_regions: false
+      Queue Size: 2
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /competition_exploration/frontiers
+      Name: Frontier边界点（绿色）
+      Namespaces:
+        frontier_cells: true
+      Queue Size: 10
+      Value: true
+    - Alpha: 1
+      Arrow Length: 0.3499999940395355
+      Axes Length: 0.25
+      Axes Radius: 0.009999999776482582
+      Class: rviz/PoseArray
+      Color: 255; 80; 80
+      Enabled: true
+      Head Length: 0.09000000357627869
+      Head Radius: 0.03999999910593033
+      Name: Frontier簇法向（红色箭头）
+      Queue Size: 10
+      Shaft Length: 0.25999999046325684
+      Shaft Radius: 0.012000000104308128
+      Shape: Arrow (Flat)
+      Topic: /competition_exploration/frontier_clusters
+      Unreliable: false
+      Value: true
+    - Alpha: 1
+      Arrow Length: 0.3499999940395355
+      Axes Length: 0.25
+      Axes Radius: 0.009999999776482582
+      Class: rviz/PoseArray
+      Color: 0; 220; 255
+      Enabled: true
+      Head Length: 0.09000000357627869
+      Head Radius: 0.03999999910593033
+      Name: 区域状态机放行候选（青色箭头）
+      Queue Size: 10
+      Shaft Length: 0.25999999046325684
+      Shaft Radius: 0.012000000104308128
+      Shape: Arrow (Flat)
+      Topic: /competition_exploration/region_filtered_viewpoint_candidates
+      Unreliable: false
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /competition_exploration/region_state_markers
+      Name: 探索区域状态（文字与完成标记）
+      Namespaces:
+        completed_exploration_rooms: true
+        exploration_region_state: true
+      Queue Size: 2
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /competition_exploration/common_segmented_boundary_markers
+      Name: COMMON-SB分段结构边界（紫墙·黄拟自由·红拒绝）
+      Namespaces:
+        common_sb_virtual_support: true
+        common_sb_occupied_support: true
+        common_sb_structural_segments: true
+        common_sb_rejected_internal_obstacles: true
+        common_sb_portal_cuts: true
+        common_sb_rejected_short_segments: true
+        common_sb_status: true
+      Queue Size: 10
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /competition_exploration/path_utility
+      Name: 分层NBV（青色Local·紫色Global·黄色最佳·绿色路径）
+      Namespaces:
+        best_information_path: true
+        best_information_path_score: true
+        evaluated_nbv: true
+        global_nbv_candidates: true
+        local_nbv_candidates: true
+        local_planning_horizon: true
+        raw_best_nbv: true
+        raw_best_nbv_score: true
+        selected_nbv: true
+      Queue Size: 10
+      Value: true
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz/Path
+      Color: 30; 255; 60
+      Enabled: false
+      Head Diameter: 0.18000000715255737
+      Head Length: 0.12000000476837158
+      Length: 0.18000000715255737
+      Line Style: Lines
+      Line Width: 0.07000000029802322
+      Name: NBV最佳信息路径（绿色）
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0.05999999865889549
+      Pose Color: 30; 255; 60
+      Pose Style: None
+      Queue Size: 2
+      Radius: 0.019999999552965164
+      Shaft Diameter: 0.05000000074505806
+      Shaft Length: 0.05000000074505806
+      Topic: /competition_exploration/best_information_path
+      Unreliable: false
+      Value: false
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz/Path
+      Color: 239; 41; 41
+      Enabled: true
+      Head Diameter: 0.18000000715255737
+      Head Length: 0.12000000476837158
+      Length: 0.18000000715255737
+      Line Style: Billboards
+      Line Width: 0.05000000074505806
+      Name: 当前执行全局路径（橙色）
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0.07999999821186066
+      Pose Color: 255; 120; 0
+      Pose Style: None
+      Queue Size: 2
+      Radius: 0.019999999552965164
+      Shaft Diameter: 0.05000000074505806
+      Shaft Length: 0.05000000074505806
+      Topic: /competition_navigation/global_plan
+      Unreliable: false
+      Value: true
+    - Class: rviz/Image
+      Enabled: true
+      Image Topic: /yolo/annotated
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: Image
+      Normalize Range: true
+      Queue Size: 2
+      Transport Hint: raw
+      Unreliable: false
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 30; 30; 30
+    Default Light: true
+    Fixed Frame: map
+    Frame Rate: 30
+  Name: 建图
+  Tools:
+    - Class: rviz/Interact
+      Hide Inactive Objects: true
+    - Class: rviz/SetGoal
+      Topic: /move_base_simple/goal
+    - Class: rviz/SetInitialPose
+      Theta std deviation: 0.2617993950843811
+      Topic: /initialpose
+      X std deviation: 0.5
+      Y std deviation: 0.5
+    - Class: rviz/MoveCamera
+    - Class: rviz/Select
+    - Class: rviz/FocusCamera
+    - Class: rviz/Measure
+    - Class: rviz/PublishPoint
+      Single click: true
+      Topic: /clicked_point
+  Value: true
+  Views:
+    Current:
+      Angle: 6.300055027008057
+      Class: rviz/TopDownOrtho
+      Enable Stereo Rendering:
+        Stereo Eye Separation: 0.05999999865889549
+        Stereo Focal Distance: 1
+        Swap Stereo Eyes: false
+        Value: false
+      Invert Z Axis: false
+      Name: Current View
+      Near Clip Distance: 0.009999999776482582
+      Scale: 60.728214263916016
+      Target Frame: map
+      X: 3.551449775695801
+      Y: 13.769493103027344
+    Saved: ~
+Window Geometry:
+  Height: 900
+  Hide Left Dock: false
+  Hide Right Dock: true
+  Image:
+    collapsed: false
+  QMainWindow State: 000000ff00000000fd0000000100000000000001560000032afc0200000005fb00000004663e793a010000003d00000180000000ce00fffffffb0000000489c689d201000001c3000000da000000a900fffffffb000000084eff771f65f695f40000000305000000620000003e00fffffffb0000000c00430061006d00650072006100000002a3000000c40000000000000000fb0000000a0049006d00610067006501000002a3000000c40000001600ffffff0000041c0000032a00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  Width: 1400
+  X: 217
+  Y: 27
+  仿真时间:
+    collapsed: false
+  显示:
+    collapsed: false
+  视角:
+    collapsed: false

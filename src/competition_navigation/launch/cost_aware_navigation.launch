@@ -1,0 +1,99 @@
+<launch>
+  <arg name="global_frame" default="map"/>
+  <arg name="base_frame" default="base"/>
+  <arg name="map_topic" default="/global_costmap/costmap/costmap"/>
+  <arg name="floor_1_map_topic" default="/global_costmap_floor_1/costmap/costmap"/>
+  <arg name="floor_2_map_topic" default="/global_costmap_floor_2/costmap/costmap"/>
+  <arg name="active_floor_topic" default="/competition_slam/current_floor"/>
+  <arg name="goal_topic" default="/move_base_simple/goal"/>
+
+  <!-- The three planning stages are deliberately separate: search, safe
+       corridor smoothing, and Active/Pending route handover. -->
+  <node pkg="competition_navigation" type="cost_aware_astar_node"
+        name="cost_aware_astar" output="screen" required="true">
+    <param name="global_frame" value="$(arg global_frame)"/>
+    <param name="base_frame" value="$(arg base_frame)"/>
+    <param name="map_topic" value="$(arg map_topic)"/>
+    <param name="floor_0_map_topic" value="$(arg map_topic)"/>
+    <param name="floor_1_map_topic" value="$(arg floor_1_map_topic)"/>
+    <param name="floor_2_map_topic" value="$(arg floor_2_map_topic)"/>
+    <param name="active_floor_topic" value="$(arg active_floor_topic)"/>
+    <param name="goal_topic" value="$(arg goal_topic)"/>
+    <param name="safe_cost_max" value="0"/>
+    <param name="soft_cost_max" value="252"/>
+    <!-- Heading-aware 8-connected A*: prefer routes that continue in the
+         robot's current direction, while keeping reverse routes feasible when
+         obstacles leave no forward alternative.  The single metre/radian
+         weight is used at the start and along the route so the search cannot
+         reduce its turn cost by first moving one grid cell. -->
+    <param name="turn_penalty_weight" value="0.50"/>
+    <!-- Keep the optional discontinuous reverse surcharge disabled.  The
+         continuous initial-heading cost already prices a 180-degree turn;
+         an extra fixed surcharge can be gamed by moving sideways one cell
+         before turning and would bend an otherwise straight reverse route. -->
+    <param name="reverse_start_penalty" value="0.0"/>
+    <param name="reverse_start_angle_degrees" value="90.0"/>
+    <param name="startup_free_radius" value="1.0"/>
+    <param name="allow_unknown" value="false"/>
+  </node>
+
+  <node pkg="competition_navigation" type="global_path_manager_node"
+        name="global_path_manager" output="screen" required="true">
+    <param name="global_frame" value="$(arg global_frame)"/>
+    <param name="base_frame" value="$(arg base_frame)"/>
+    <param name="floor_0_map_topic" value="$(arg map_topic)"/>
+    <param name="floor_1_map_topic" value="$(arg floor_1_map_topic)"/>
+    <param name="floor_2_map_topic" value="$(arg floor_2_map_topic)"/>
+    <param name="active_floor_topic" value="$(arg active_floor_topic)"/>
+    <param name="input_path_topic" value="/competition_navigation/astar_path"/>
+    <param name="safe_cost_max" value="0"/>
+    <param name="soft_cost_max" value="252"/>
+    <param name="startup_free_radius" value="1.0"/>
+    <param name="anchor_distance" value="0.80"/>
+    <param name="splice_search_distance" value="2.50"/>
+    <param name="max_splice_heading_difference_degrees" value="25.0"/>
+    <param name="minimum_overlap_ratio" value="0.50"/>
+    <param name="soft_splice_cost_limit" value="2.0"/>
+    <param name="preprocess_spacing" value="0.10"/>
+    <param name="local_prune_max_length" value="0.30"/>
+    <param name="smoothing_corridor_radius" value="0.50"/>
+    <param name="heading_alignment_topic"
+           value="/competition_navigation/require_heading_alignment"/>
+    <param name="reissue_request_topic"
+           value="/competition_exploration/reissue_goal"/>
+    <!-- Explicit cancel is a hard task/Region boundary. Clear the latched
+         Active path so an old COMMON/ROOM route cannot survive the switch. -->
+    <param name="cancel_topic" value="/competition_navigation/cancel_goal"/>
+    <param name="reorient_heading_threshold_degrees" value="60.0"/>
+    <param name="reorient_lookahead_distance" value="0.80"/>
+    <param name="reorient_goal_change_distance" value="1.00"/>
+    <param name="heading_alignment_release_threshold_degrees" value="30.0"/>
+    <param name="active_completion_distance" value="0.45"/>
+    <!-- Candidate path hysteresis: safety first, then utility and switching cost. -->
+    <param name="path_compare_horizon" value="3.0"/>
+    <param name="mean_path_deviation_threshold" value="0.12"/>
+    <param name="max_path_deviation_threshold" value="0.25"/>
+    <param name="heading_change_threshold_degrees" value="12.0"/>
+    <param name="normal_min_update_interval" value="1.0"/>
+    <param name="goal_position_change_threshold" value="0.40"/>
+    <param name="goal_heading_change_threshold_degrees" value="20.0"/>
+    <param name="shifted_goal_distance_threshold" value="1.0"/>
+    <param name="same_goal_switch_penalty" value="0.25"/>
+    <param name="shifted_goal_switch_penalty" value="0.15"/>
+    <param name="new_goal_switch_penalty" value="0.10"/>
+    <param name="min_relative_benefit" value="0.10"/>
+    <param name="quality_smoothness_weight" value="0.20"/>
+    <param name="candidate_confirmations" value="2"/>
+    <param name="emergency_off_path_distance" value="0.60"/>
+  </node>
+
+  <node pkg="competition_navigation" type="map_to_odom_adapter_node"
+        name="map_to_odom_adapter" output="screen" required="true">
+    <param name="input_path_topic"
+           value="/competition_navigation/global_plan"/>
+    <param name="output_path_topic" value="/initial_path"/>
+    <param name="target_frame" value="odom"/>
+    <param name="base_frame" value="$(arg base_frame)"/>
+    <param name="trim_behind_distance" value="0.20"/>
+  </node>
+</launch>

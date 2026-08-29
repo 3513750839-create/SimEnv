@@ -1,0 +1,231 @@
+# NBV 目标—全局路径联合收益评价。
+enabled: true
+publish_goals: false
+# 2Hz持续评价候选路径。当前目标执行期间已经在后台计算其他候选，
+# 到达后可在下一次0.5s周期内完成原子交接。
+update_rate: 2.0
+# 不设永久Top-K或全局候选上限。昂贵A*每周期总预算12次，在尚未缓存的
+# 密集候选与高价值旧候选复评之间动态分配；其余候选跨周期轮转。
+# 真正参与抢占的挑战目标必须在最近1秒内按当前机器人位姿、当前历史轨迹
+# 重新计算；每轮最多精确复评5个旧缓存高分点，复评失败立即移出缓存。
+planner_evaluations_per_cycle: 12
+evaluation_cache_maximum_age: 120.0
+challenger_evaluation_maximum_age: 1.0
+challenger_refreshes_per_cycle: 5
+planner_tolerance: 0.15
+
+# 沿全局路径每40cm模拟一次二维传感器可见范围。同一未知格使用集合
+# 去重；机器人当前已经能看见的未知格不再作为未来收益重复计分。
+path_sample_spacing: 0.40
+sensor_range: 6.0
+sensor_fov: 6.283185307
+sensor_angular_step: 0.087266463
+# 终点增益只统计候选关联Frontier未知侧的有限深度连通区域。6m仍是
+# 传感器可见量程，1.2m是对尚未观测Unknown结构的可信预测深度。
+unknown_gain_max_depth: 1.20
+unknown_gain_decay_sigma: 0.50
+unknown_gain_seed_radius: 0.12
+preselection_gain_radius: 1.20
+occupied_threshold: 99
+
+# 沿途增益随行进距离指数衰减，并限制为不超过终点收益和6m^2，避免
+# “走得越远、沿途累计未知越多”反过来鼓励绕远。
+path_gain_decay_distance: 3.0
+path_gain_maximum_ratio: 1.0
+path_gain_minimum_cap: 1.0
+path_gain_maximum_area: 6.0
+
+# NBV V2：终点观测是主要收益，沿途观测只作辅助；提高真实全局路径和
+# 已走区域的代价，避免小场景中远目标靠累计沿途收益抵消路程成本。
+# U = 1.00G_goal + 0.15G_path - 0.45L - 0.50C_turn
+#     - 0.35C_clearance - 0.35C_repeat - 0.30C_reverse
+goal_gain_weight: 1.0
+path_gain_weight: 0.15
+path_length_weight: 0.45
+turning_weight: 0.50
+clearance_weight: 0.35
+clearance_cost_power: 2.0
+clearance_near_obstacle_multiplier: 3.0
+repeat_penalty_weight: 0.35
+
+# TARE-style Local/Global hierarchy. Distances are real Cost-aware A* path
+# lengths from the robot, not Euclidean radii. LOCAL keeps a 5.5m exit radius
+# after entry so candidates near exactly 5m do not toggle the mode every frame.
+# In FREE_EXPLORE, useful local candidates in the robot's current topology
+# Region are committed first; a candidate across a doorway cannot preempt
+# unfinished ROOT/COMMON work merely because it also lies inside 5m.
+local_horizon_radius: 5.0
+local_horizon_exit_radius: 5.5
+local_min_gain: 0.10
+local_enter_confirm_cycles: 2
+local_exit_confirm_cycles: 3
+
+# Only LOCAL_EXPLORE adds these preferences to the existing NBV utility.
+# The angle is always measured from the robot body's current yaw to the
+# candidate path's first traversable tangent. Forward motion receives at most
+# +0.30; reversal starts above 90deg and reaches -0.60 at 180deg.
+heading_continuity_weight: 0.30
+reverse_direction_weight: 0.60
+reverse_angle_start_deg: 90.0
+
+# GLOBAL_RELOCATE aggregates feasible candidates by topology Region, using
+# normalized remaining gain, reachable distance and revisit cost. The selected
+# Region is held for at least 5s to prevent cross-region target ping-pong.
+global_region_gain_weight: 1.0
+global_region_distance_weight: 0.60
+global_region_revisit_weight: 0.40
+global_region_switch_margin: 0.15
+global_region_minimum_hold_time: 5.0
+
+# 记录机器人实际经过的区域。它只参与软惩罚，不会把重复经过的走廊
+# 变成障碍；整条候选路径落在历史区的长度越长，收益越低。
+history_trace_radius: 0.40
+repeat_ignore_start_distance: 1.0
+# 候选路径按8cm连续积分到历史走廊的高斯距离权重；0.40m历史走廊外
+# 不再突然从“重复”跳到“不重复”，而是在0.90m内平滑衰减。
+repeat_sample_spacing: 0.08
+repeat_distance_sigma: 0.30
+repeat_distance_maximum: 0.90
+history_map_topic: /competition_exploration/exploration_history
+
+# Receding-Horizon NBV：每个0.5s周期都从机器人当前位姿重新规划活动目标
+# 的剩余路径和挑战路径。当前目标只获得一段1.2m/最多2.5s的软承诺；
+# 承诺代价随已执行前缀衰减，不再像旧investment cost一样越走越难切换。
+receding_horizon_preemption: true
+commit_path_distance: 1.20
+commit_maximum_time: 2.50
+commitment_cost_maximum: 0.40
+# 新分支在扣除跳变和折返代价前仍比门槛高0.80时，可越过前缀承诺；
+# 安全失效和层级约束变化仍由代码直接切换，不需要等待连续证据。
+commitment_override_advantage: 0.80
+
+# 端点距离不等于轨迹跳变。同向Smooth目标即使终点移动较远，也只收20%
+# 跳变代价；普通转向收60%；90度以上Disruptive保留完整代价。
+smooth_goal_change_cost_scale: 0.20
+normal_goal_change_cost_scale: 0.60
+disruptive_goal_change_cost_scale: 1.00
+
+# 新路径按当前机体yaw与初始切线夹角分级。大角度目标允许切换，但需要
+# 更高净优势和更多连续的新鲜路径评价。
+smooth_heading_degrees: 25.0
+disruptive_heading_degrees: 90.0
+
+# 以下hold参数仅供关闭receding_horizon_preemption后的旧策略回退使用。
+smooth_hold_time: 1.5
+normal_hold_time: 2.5
+disruptive_hold_time: 4.0
+smooth_switch_margin: 0.10
+normal_switch_margin: 0.25
+disruptive_switch_margin: 0.55
+
+# 滚动时域只保留短连续确认：Smooth/Normal在2Hz下约1s，反向或大角度
+# Disruptive约1.5s。它不再叠加独立的多秒硬保持。
+evidence_maximum: 5
+evidence_strong_bonus: 0.20
+evidence_deadband: 0.15
+smooth_evidence_required: 2
+normal_evidence_required: 2
+disruptive_evidence_required: 3
+minimum_challenger_observations: 2
+
+# 下面两个investment参数仅供旧策略回退使用；滚动时域使用上面的
+# 衰减commitment cost，不会随着行驶距离增加而持续粘住旧目标。
+investment_cost_weight: 0.10
+investment_cost_maximum: 0.30
+
+# 最近12m有方向的实际轨迹专用于识别“沿刚走过的路反向返回”。
+# 它与上面的无方向repeat cost职责不同：方向性代价进入所有候选的基础
+# Utility，保证首次选点、到达后续选点和失效切换也不会绕过；已有有效目标
+# 的普通抢占还会额外收取backtrack cost，抑制中途掉头。
+recent_trace_length: 12.0
+recent_trace_minimum_spacing: 0.10
+recent_trace_maximum_pose_jump: 1.0
+recent_backtrack_match_radius: 0.40
+recent_backtrack_ignore_tail: 0.75
+recent_backtrack_opposite_angle_degrees: 120.0
+recent_reverse_utility_weight: 0.30
+recent_backtrack_cost_weight: 0.30
+
+# 效用近似相同才用单位路径信息量做平局判定。
+information_efficiency_tie_threshold: 0.10
+# 60cm内视为同一滚动分支，不向导航器重复发送轻微漂移的Frontier采样点；
+# 更远的同簇点仍可按净优势进入正常切换。
+same_goal_direct_radius: 0.60
+goal_match_distance: 0.60
+intra_cluster_switch_margin: 0.15
+
+# 通过安全、收益和A*检查的挑战目标获得基础奖励；与机器人当前朝向一致的
+# Smooth/Normal目标再获得奖励。当前目标完成度越高，释放它的奖励越大。
+qualified_switch_bonus: 0.15
+smooth_heading_switch_bonus: 0.20
+normal_heading_switch_bonus: 0.08
+depleted_goal_bonus_maximum: 0.25
+
+# 目标变化0.60m内不收费，超过后线性增加并封顶，避免远距离目标只因
+# 瞬时收益略高就大幅跳转，同时不永久禁止真正高收益的远目标。
+goal_change_free_distance: 0.60
+goal_change_cost_weight: 0.10
+goal_change_cost_maximum: 0.80
+
+# 每次真实切换后，刚放弃的目标簇在10秒内不能作为普通抢占挑战者，防止
+# A<->B远距离乒乓。当前目标安全失效时会绕过这项冷却。
+abandoned_goal_cooldown: 10.0
+abandoned_goal_match_radius: 1.0
+
+# 以下强优势hold参数仅供旧策略回退使用。
+strong_switch_excess_advantage: 1.20
+strong_smooth_hold_time: 0.80
+strong_normal_hold_time: 1.00
+strong_disruptive_hold_time: 1.50
+
+# 当前目标的观测收益使用EMA计算完成度。完成度现在显式进入衰减奖励，
+# 不再同时降低Smooth门槛，避免重复奖励；实时Utility不设置硬下限。
+accepted_gain_minimum: 0.50
+gain_ema_alpha: 0.35
+fulfillment_margin_discount: 0.00
+
+# 当前目标无法生成安全全局路径属于失效事件，立即释放，不受动态保持限制；
+# 仅信息收益沿途下降不算安全失效，仍按实时效用和抢占成本比较。
+goal_invalid_count: 1
+goal_reached_distance: 0.30
+
+# 新候选若无法产生新增观测则不交给SCAN；活动目标的收益自然下降时仍
+# 保留真实评分参与抢占。到达后的目标位置保留60秒完成记忆。
+minimum_candidate_robot_distance: 0.45
+minimum_total_information_gain: 0.03
+completed_goal_memory_radius: 0.80
+completed_goal_memory_duration: 60.0
+
+# 连续两次没有候选或没有可行路径后，只删除评价节点自身的旧预览并
+# 撤销候选提案。目标调度器仍保留已接受的全局路径，不能清空SCAN轨迹。
+empty_candidate_confirm_cycles: 2
+
+# 区域状态机在本节点之前过滤候选；本节点仍只负责候选路径评价和抢占，
+# 并再次校验Region/Epoch，防止旧区域目标穿透约束。
+base_frame: base
+candidate_topic: /competition_exploration/viewpoint_candidates
+structured_candidate_topic: /competition_exploration/clustered_viewpoint_candidates
+plan_service: /competition_navigation/cost_aware_plan
+goal_topic: /competition_exploration/nbv_goal_proposal
+next_goal_topic: /competition_exploration/next_nbv_goal_proposal
+active_goal_complete_topic: /competition_exploration/active_frontier_observed
+best_path_topic: /competition_exploration/best_information_path
+marker_topic: /competition_exploration/path_utility
+status_topic: /competition_exploration/path_utility_status
+exploration_mode_topic: /competition_exploration/exploration_mode
+planner_reset_topic: /planning/reset
+
+# 信息增益只统计建筑内部，避免入口附近把室外未知区域误认为高收益。
+restrict_to_floor_interior: true
+interior_minimum_x: -9.50
+interior_maximum_x: 9.50
+interior_minimum_y: 0.0
+interior_maximum_y: 35.91
+
+active_floor_topic: /competition_slam/current_floor
+floor_0_map_topic: /global_costmap/costmap/costmap
+floor_1_map_topic: /global_costmap_floor_1/costmap/costmap
+floor_2_map_topic: /global_costmap_floor_2/costmap/costmap
+floor_0_costmap_topic: /global_costmap/costmap/costmap
+floor_1_costmap_topic: /global_costmap_floor_1/costmap/costmap
+floor_2_costmap_topic: /global_costmap_floor_2/costmap/costmap

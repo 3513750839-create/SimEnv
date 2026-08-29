@@ -1,0 +1,6 @@
+std_msgs/Header header
+uint64 constraint_epoch
+int32 floor_id
+int32 region_id
+uint32 evaluated_candidate_count
+uint32 feasible_candidate_count

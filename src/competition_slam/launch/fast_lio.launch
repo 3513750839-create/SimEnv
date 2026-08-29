@@ -1,0 +1,93 @@
+<launch>
+  <arg name="odom_frame" default="odom"/>
+  <arg name="base_frame" default="base"/>
+  <arg name="imu_frame" default="livox_imu_link"/>
+  <arg name="enable_odometry_adapter" default="true"/>
+  <arg name="enable_voxel_map" default="true"/>
+  <arg name="enable_raw_path" default="true"/>
+  <!-- 实机可通过 LIVOX_IMU_TIME_OFFSET（秒）校准雷达到 IMU 的固定时差；
+       仿真默认 0，避免把不存在的时差注入 Fast-LIO。自动时间同步默认关闭，
+       需要实测校准后再显式设置 LIVOX_TIME_SYNC=true。 -->
+  <arg name="time_sync_en" default="$(optenv LIVOX_TIME_SYNC false)"/>
+  <arg name="time_offset_lidar_to_imu"
+       default="$(optenv LIVOX_IMU_TIME_OFFSET 0.0)"/>
+  <arg name="instant_scan_period"
+       default="$(optenv LIVOX_SCAN_PERIOD 0.001)"/>
+
+  <group ns="competition_slam/fastlio">
+    <rosparam command="load" file="$(find competition_slam)/config/fast_lio_sim.yaml"/>
+    <!-- 覆盖配置文件中的默认值，保证启动时使用同一套可追溯参数。 -->
+    <param name="common/time_sync_en" value="$(arg time_sync_en)"/>
+    <param name="common/time_offset_lidar_to_imu"
+           value="$(arg time_offset_lidar_to_imu)"/>
+    <param name="preprocess/instant_scan_period"
+           value="$(arg instant_scan_period)"/>
+    <!-- 真值/校正轨迹启用时可关闭原始 Fast-LIO Path，避免零时间戳的
+         漂移轨迹持续增长并占用 RViz 与 ROS 带宽。 -->
+    <param name="publish/path_en" value="$(arg enable_raw_path)"/>
+    <param name="feature_extract_enable" value="false"/>
+    <param name="point_filter_num" value="1"/>
+    <param name="max_iteration" value="3"/>
+    <param name="filter_size_surf" value="0.20"/>
+    <param name="filter_size_map" value="0.30"/>
+    <param name="cube_side_length" value="100.0"/>
+    <param name="runtime_pos_log_enable" value="false"/>
+
+    <node pkg="fast_lio" type="fastlio_mapping" name="laser_mapping"
+          output="screen" required="true">
+      <remap from="/Odometry" to="raw_odometry"/>
+      <remap from="/cloud_registered" to="cloud_registered"/>
+      <remap from="/cloud_registered_body" to="cloud_registered_body"/>
+      <remap from="/path" to="path"/>
+    </node>
+
+    <node if="$(arg enable_odometry_adapter)"
+          pkg="competition_slam" type="odometry_frame_adapter_node"
+          name="odometry_frame_adapter" output="screen" required="true">
+      <param name="input_topic" value="/competition_slam/fastlio/raw_odometry"/>
+      <param name="output_topic" value="/competition_slam/fastlio/odometry"/>
+      <param name="imu_frame" value="$(arg imu_frame)"/>
+      <param name="odom_frame" value="$(arg odom_frame)"/>
+      <param name="base_frame" value="$(arg base_frame)"/>
+      <param name="stationary_joint_tolerance" value="0.4"/>
+      <param name="stationary_maximum_joint_speed" value="0.1"/>
+      <param name="required_stationary_imu_samples" value="100"/>
+      <!-- 静止时 Fast-LIO 在走廊/平面退化场景可能产生厘米级平移抖动。
+           只锁定对外 base 位姿，不改变 odom->fastlio_odom 和历史地图。 -->
+      <param name="stationary_pose_hold_enabled" value="true"/>
+      <param name="leveling_ready_topic"
+             value="/competition_slam/fastlio/leveling_ready"/>
+    </node>
+
+    <node if="$(arg enable_voxel_map)"
+          pkg="competition_slam" type="voxel_map_accumulator_node"
+          name="voxel_map_accumulator" output="screen" required="true">
+      <param name="input_topic"
+             value="/competition_slam/fastlio/cloud_registered"/>
+      <param name="output_topic" value="/competition_slam/fastlio/map"/>
+      <param name="leveling_ready_topic"
+             value="/competition_slam/fastlio/leveling_ready"/>
+      <param name="output_frame" value="$(arg odom_frame)"/>
+      <param name="imu_topic" value="/livox/imu"/>
+      <param name="base_frame" value="$(arg base_frame)"/>
+      <!-- 单帧 Gazebo Livox 扫描周期为 0.1 秒，用于 IMU 角速度窗口筛选。 -->
+      <param name="scan_duration" value="0.1"/>
+      <param name="bootstrap_keyframes" value="2"/>
+      <param name="minimum_keyframe_translation" value="0.15"/>
+      <param name="minimum_keyframe_yaw_degrees" value="3.0"/>
+      <param name="maximum_angular_speed_rms" value="0.25"/>
+      <!-- Livox 非重复扫描在相邻帧中很少精确命中同一 8 cm 体素；
+           关键帧已经通过低角速度与位姿阈值筛选，因此单帧局部体素化后直接发布。 -->
+      <param name="minimum_keyframe_observations" value="1"/>
+      <!-- 5 cm 体素在保证内存上限的同时保留墙边和小障碍细节。 -->
+      <param name="voxel_size" value="0.05"/>
+      <param name="publish_period" value="1.0"/>
+      <param name="maximum_voxels" value="750000"/>
+      <!-- 静止时有限速率补帧，利用 Livox 非重复扫描逐步填满可见区域；
+           只接受小位姿抖动且每次停稳最多补 8 帧，避免墙面无限变厚。 -->
+      <param name="stationary_refresh_enabled" value="true"/>
+      <param name="stationary_refresh_period" value="0.5"/>
+      <param name="stationary_refresh_max_count" value="8"/>
+    </node>
+  </group>
+</launch>

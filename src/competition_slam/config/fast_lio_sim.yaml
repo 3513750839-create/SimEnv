@@ -1,0 +1,48 @@
+common:
+  lid_topic: /competition_slam/livox
+  imu_topic: /livox/imu
+  time_sync_en: false
+  time_offset_lidar_to_imu: 0.0
+
+frames:
+  world_frame: fastlio_odom
+  body_frame: livox_imu_link
+
+preprocess:
+  # 1 = Livox CustomMsg。Gazebo 的整帧射线在同一仿真时刻采样，
+  # offset_time 全部为 0。只保留 1 ms 的处理窗口，避免原先人为添加
+  # 0.1 s 扫描周期导致转弯时使用未来姿态，把墙体拖歪。
+  lidar_type: 1
+  scan_line: 16
+  blind: 0.1
+  instant_scan_period: 0.001
+
+mapping:
+  # 非重复 Livox 仿真扫描先积累 8 帧，再开启 ICP，避免首帧退化匹配导致姿态跳变。
+  bootstrap_scans: 8
+  acc_cov: 0.1
+  gyr_cov: 0.1
+  b_acc_cov: 0.0001
+  b_gyr_cov: 0.0001
+  # Mid360 仿真插件输出完整 360° 扫描，视场必须与输入一致。
+  fov_degree: 360.0
+  det_range: 40.0
+  extrinsic_est_en: false
+  # robot.xacro 中 livox_imu_joint 给出 IMU 在雷达系中的位置；
+  # 此处需要的是雷达原点在 IMU 系中的位置，因此取其逆变换。
+  extrinsic_T: [0.011, 0.02329, -0.04412]
+  extrinsic_R: [1.0, 0.0, 0.0,
+                0.0, 1.0, 0.0,
+                0.0, 0.0, 1.0]
+
+publish:
+  path_en: true
+  scan_publish_en: true
+  dense_publish_en: true
+  scan_bodyframe_pub_en: true
+  # 原始位姿位于雷达 IMU 坐标系；由 odometry_frame_adapter 校正后发布 TF。
+  tf_en: false
+
+pcd_save:
+  pcd_save_en: false
+  interval: -1

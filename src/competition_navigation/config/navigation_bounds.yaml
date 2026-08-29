@@ -1,0 +1,21 @@
+# 全局路径只允许位于建筑内部。主入口外的窄连接区只用于让出生在
+# 建筑外的机器人进入正门，不能连接到建筑外侧其他区域。
+restrict_to_building_boundary: true
+
+building_minimum_x: -9.50
+building_maximum_x: 9.50
+building_minimum_y: 0.00
+building_maximum_y: 35.91
+
+entrance_minimum_x: -1.20
+entrance_maximum_x: 1.20
+entrance_minimum_y: -4.00
+entrance_maximum_y: 0.00
+
+# 仅屏蔽 Gazebo 建筑中楼梯口下方的固定横向通道，不对其他地图施加
+# 通用最小通道宽度约束。坐标均为 map 坐标。
+forbidden_stair_passage_enabled: true
+forbidden_stair_passage_min_x: -7.00
+forbidden_stair_passage_max_x: -1.50
+forbidden_stair_passage_min_y: 0.00
+forbidden_stair_passage_max_y: 0.90

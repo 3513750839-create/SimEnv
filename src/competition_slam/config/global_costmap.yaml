@@ -1,0 +1,67 @@
+# ROS1 Navigation Stack costmap_2d 全局代价地图。
+# 输入是本项目的高度滤波 OccupancyGrid，不直接读取原始点云。
+global_frame: map
+robot_base_frame: base
+transform_tolerance: 0.25
+update_frequency: 5.0
+publish_frequency: 2.0
+always_send_full_costmap: true
+
+# 与 SCAN 局部规划一致的 A1 双圆模型：每个圆半径 0.17 m，圆心位于
+# 机身坐标 x=+/-0.15 m。costmap_2d 只接受单个凸多边形 footprint，
+# 因此这里使用两个圆的凸包（胶囊形）作为安全的二维地图表示；
+# SCAN 仍按两个真实圆逐姿态做局部碰撞检查。
+footprint:
+  - [-0.150000, -0.170000]
+  - [ 0.150000, -0.170000]
+  - [ 0.235000, -0.147224]
+  - [ 0.297224, -0.085000]
+  - [ 0.320000,  0.000000]
+  - [ 0.297224,  0.085000]
+  - [ 0.235000,  0.147224]
+  - [ 0.150000,  0.170000]
+  - [-0.150000,  0.170000]
+  - [-0.235000,  0.147224]
+  - [-0.297224,  0.085000]
+  - [-0.320000,  0.000000]
+  - [-0.297224, -0.085000]
+  - [-0.235000, -0.147224]
+footprint_padding: 0.0
+
+resolution: 0.03
+width: 30.0
+height: 40.5
+origin_x: -15.0
+origin_y: -4.0
+rolling_window: false
+track_unknown_space: true
+unknown_cost_value: -1
+lethal_cost_threshold: 100
+trinary_costmap: true
+
+plugins:
+  - {name: static_layer, type: "costmap_2d::StaticLayer"}
+  - {name: elevation_edge_layer, type: "competition_slam/ElevationEdgeLayer"}
+  - {name: inflation_layer, type: "costmap_2d::InflationLayer"}
+
+static_layer:
+  map_topic: /competition_slam/global_costmap_map
+  first_map_only: false
+  subscribe_to_updates: false
+  track_unknown_space: true
+  use_maximum: false
+  lethal_cost_threshold: 100
+  unknown_cost_value: -1
+  trinary_costmap: true
+
+elevation_edge_layer:
+  edge_topic: /competition_slam/floor_0/edge_layer
+  safety_margin: 0.30
+
+inflation_layer:
+  # 硬碰撞边界由上面的双圆凸包 footprint 决定；其外到 0.45 m
+  # 形成连续软代价梯度，引导全局中心线提前远离墙体。
+  inflation_radius: 0.45
+  cost_scaling_factor: 6.0
+  inflate_unknown: false
+  inflate_around_unknown: false

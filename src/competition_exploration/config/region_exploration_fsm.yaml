@@ -1,0 +1,37 @@
+update_rate: 2.0
+base_frame: base
+candidate_maximum_age: 2.0
+region_lookup_radius: 0.30
+
+# A room lock is entered only after the robot label remains stable. Once
+# locked, label jitter at a doorway cannot release the lock.
+room_entry_confirm_cycles: 3
+minimum_room_lock_time: 5.0
+
+# Completion is deliberately conservative: no room frontier, no allowed
+# candidate, no feasible NBV path and negligible remaining gain must all hold
+# continuously for this many state-machine updates.
+room_completion_confirm_cycles: 5
+room_frontier_threshold: 0
+completion_gain_threshold: 0.10
+exclude_completed_rooms_from_exploration: true
+# Completed ROOMs remain ordinary free space in every navigation costmap. This
+# switch only removes their candidates from exploration; transit is untouched.
+allow_navigation_through_completed_rooms: true
+stats_maximum_age: 3.0
+
+raw_candidate_topic: /competition_exploration/raw_clustered_viewpoint_candidates
+filtered_candidate_topic: /competition_exploration/clustered_viewpoint_candidates
+filtered_viewpoint_topic: /competition_exploration/region_filtered_viewpoint_candidates
+state_topic: /competition_exploration/region_state
+status_topic: /competition_exploration/region_state_status
+marker_topic: /competition_exploration/region_state_markers
+stats_topic: /competition_exploration/region_exploration_stats
+active_floor_topic: /competition_slam/current_floor
+
+floor_0_region_label_topic: /competition_topology/floor_0/region_labels
+floor_1_region_label_topic: /competition_topology/floor_1/region_labels
+floor_2_region_label_topic: /competition_topology/floor_2/region_labels
+floor_0_region_graph_topic: /competition_topology/floor_0/region_graph
+floor_1_region_graph_topic: /competition_topology/floor_1/region_graph
+floor_2_region_graph_topic: /competition_topology/floor_2/region_graph

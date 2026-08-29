@@ -1,0 +1,100 @@
+<launch>
+  <arg name="global_frame" default="map"/>
+  <arg name="robot_base_frame" default="base"/>
+  <!-- 全局代价地图使用建筑 map 坐标，输入高度滤波 OccupancyGrid。 -->
+  <node pkg="competition_slam" type="costmap_input_filter_node"
+        name="global_costmap_input_filter" output="screen" required="true">
+    <param name="input_topic" value="/competition_slam/global_height_map"/>
+    <param name="output_topic" value="/competition_slam/global_costmap_map"/>
+    <!-- 只过滤没有任何 8 邻域黑格的孤立点；相邻黑格立即保留并膨胀。 -->
+    <param name="neighbor_radius_cells" value="1"/>
+  </node>
+  <node pkg="competition_slam" type="costmap_input_filter_node"
+        name="global_costmap_floor_1_input_filter" output="screen" required="true">
+    <param name="input_topic" value="/competition_slam/floor_1/global_height_map"/>
+    <param name="output_topic" value="/competition_slam/floor_1/global_costmap_map"/>
+    <param name="neighbor_radius_cells" value="1"/>
+  </node>
+  <node pkg="competition_slam" type="costmap_input_filter_node"
+        name="global_costmap_floor_2_input_filter" output="screen" required="true">
+    <param name="input_topic" value="/competition_slam/floor_2/global_height_map"/>
+    <param name="output_topic" value="/competition_slam/floor_2/global_costmap_map"/>
+    <param name="neighbor_radius_cells" value="1"/>
+  </node>
+  <node pkg="costmap_2d" type="costmap_2d_node"
+        name="global_costmap" output="screen" required="true">
+    <rosparam command="load"
+              file="$(find competition_slam)/config/global_costmap.yaml"/>
+    <param name="global_frame" value="$(arg global_frame)"/>
+    <param name="robot_base_frame" value="$(arg robot_base_frame)"/>
+    <!-- costmap_2d_node 内部用名为 costmap 的私有句柄读取参数；同时
+         放入该子命名空间，避免它退回默认 base_link。 -->
+    <rosparam ns="costmap" command="load"
+              file="$(find competition_slam)/config/global_costmap.yaml"/>
+    <param name="costmap/global_frame" value="$(arg global_frame)"/>
+    <param name="costmap/robot_base_frame" value="$(arg robot_base_frame)"/>
+    <param name="costmap/elevation_edge_layer/edge_topic"
+           value="/competition_slam/floor_0/edge_layer"/>
+    <param name="costmap/elevation_edge_layer/safety_margin" value="0.30"/>
+    <remap from="map" to="/competition_slam/global_height_map"/>
+  </node>
+
+  <!-- 二楼、三楼使用独立的 costmap_2d 实例；每层地图互不覆盖。 -->
+  <node pkg="costmap_2d" type="costmap_2d_node"
+        name="global_costmap_floor_1" output="screen" required="true">
+    <rosparam command="load"
+              file="$(find competition_slam)/config/global_costmap.yaml"/>
+    <param name="global_frame" value="$(arg global_frame)"/>
+    <param name="robot_base_frame" value="$(arg robot_base_frame)"/>
+    <param name="static_layer/map_topic"
+           value="/competition_slam/floor_1/global_costmap_map"/>
+    <rosparam ns="costmap" command="load"
+              file="$(find competition_slam)/config/global_costmap.yaml"/>
+    <param name="costmap/global_frame" value="$(arg global_frame)"/>
+    <param name="costmap/robot_base_frame" value="$(arg robot_base_frame)"/>
+    <param name="costmap/static_layer/map_topic"
+           value="/competition_slam/floor_1/global_costmap_map"/>
+    <param name="costmap/elevation_edge_layer/edge_topic"
+           value="/competition_slam/floor_1/edge_layer"/>
+    <param name="costmap/elevation_edge_layer/safety_margin" value="0.30"/>
+    <remap from="map" to="/competition_slam/floor_1/global_height_map"/>
+  </node>
+  <node pkg="costmap_2d" type="costmap_2d_node"
+        name="global_costmap_floor_2" output="screen" required="true">
+    <rosparam command="load"
+              file="$(find competition_slam)/config/global_costmap.yaml"/>
+    <param name="global_frame" value="$(arg global_frame)"/>
+    <param name="robot_base_frame" value="$(arg robot_base_frame)"/>
+    <param name="static_layer/map_topic"
+           value="/competition_slam/floor_2/global_costmap_map"/>
+    <rosparam ns="costmap" command="load"
+              file="$(find competition_slam)/config/global_costmap.yaml"/>
+    <param name="costmap/global_frame" value="$(arg global_frame)"/>
+    <param name="costmap/robot_base_frame" value="$(arg robot_base_frame)"/>
+    <param name="costmap/static_layer/map_topic"
+           value="/competition_slam/floor_2/global_costmap_map"/>
+    <param name="costmap/elevation_edge_layer/edge_topic"
+           value="/competition_slam/floor_2/edge_layer"/>
+    <param name="costmap/elevation_edge_layer/safety_margin" value="0.30"/>
+    <remap from="map" to="/competition_slam/floor_2/global_height_map"/>
+  </node>
+
+  <!-- costmap_2d 的二维消息默认 origin.z=0；仅为 RViz 显示补回楼层
+       高度，导航使用的原始 costmap 话题不被修改。 -->
+  <node pkg="competition_slam" type="costmap_display_z_node.py"
+        name="costmap_display_z" output="screen" required="true">
+    <param name="input_0" value="/global_costmap/costmap/costmap"/>
+    <param name="input_1" value="/global_costmap_floor_1/costmap/costmap"/>
+    <param name="input_2" value="/global_costmap_floor_2/costmap/costmap"/>
+    <param name="output_0" value="/competition_slam/floor_0/costmap_display"/>
+    <param name="output_1" value="/competition_slam/floor_1/costmap_display"/>
+    <param name="output_2" value="/competition_slam/floor_2/costmap_display"/>
+    <param name="floor_z_0" value="0.0"/>
+    <param name="floor_z_1" value="2.6"/>
+    <param name="floor_z_2" value="5.2"/>
+    <!-- 未到达楼层的 costmap_2d 会先发布默认空图；显示转发按电梯
+         状态门控，避免 RViz 提前显示二、三楼空地图。 -->
+    <param name="active_floor_topic" value="/competition_slam/current_floor"/>
+    <rosparam param="free_rectangles">[]</rosparam>
+  </node>
+</launch>

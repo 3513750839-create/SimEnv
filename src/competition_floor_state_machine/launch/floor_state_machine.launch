@@ -1,0 +1,27 @@
+<launch>
+  <node pkg="competition_floor_state_machine"
+        type="floor_state_machine.py"
+        name="competition_floor_state_machine"
+        output="screen">
+    <param name="elevator_state_service" value="/get_elevator_state"/>
+    <param name="elevator_id" value="elevator_main"/>
+    <param name="poll_hz" value="2.0"/>
+    <param name="stable_samples_required" value="2"/>
+    <param name="odometry_topic"
+           value="/competition_slam/truth/odometry"/>
+    <param name="require_robot_in_elevator_for_floor_change" value="true"/>
+    <!-- 与 generated_building/elevator_config.yaml 的 elevator_main 井道一致。 -->
+    <param name="elevator_x_min" value="1.65"/>
+    <param name="elevator_x_max" value="4.05"/>
+    <param name="elevator_y_min" value="1.25"/>
+    <param name="elevator_y_max" value="3.95"/>
+    <param name="elevator_position_margin" value="0.10"/>
+    <rosparam param="floor_z_map">[0.0, 2.6, 5.2]</rosparam>
+    <param name="active_floor_topic" value="/competition_slam/current_floor"/>
+    <param name="active_floor_z_topic"
+           value="/competition_slam/current_floor_z_map"/>
+    <param name="status_topic" value="/competition_slam/floor_state"/>
+    <param name="elevator_navigation_pause_topic"
+           value="/competition_slam/elevator_navigation_paused"/>
+  </node>
+</launch>

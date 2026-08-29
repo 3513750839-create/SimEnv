@@ -1,0 +1,12 @@
+<launch>
+  <arg name="config"
+       default="$(find competition_mission_fsm)/config/mission.yaml"/>
+
+  <node pkg="competition_mission_fsm"
+        type="top_level_navigation_fsm.py"
+        name="competition_top_level_navigation_fsm"
+        output="screen"
+        required="true">
+    <rosparam command="load" file="$(arg config)"/>
+  </node>
+</launch>

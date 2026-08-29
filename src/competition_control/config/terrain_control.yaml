@@ -1,0 +1,9 @@
+# 轻量质心 MPC + GRF-QP + WBC-lite 的保守参数。
+robot_mass: 13.4
+friction_coefficient: 0.45
+minimum_normal_force: 2.0
+maximum_normal_force: 80.0
+maximum_linear_acceleration: [0.8, 0.5, 2.0]
+approach_speed: 0.08
+swing_duration: 0.62
+swing_clearance: 0.06

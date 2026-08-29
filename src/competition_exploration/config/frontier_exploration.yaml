@@ -1,0 +1,133 @@
+# Frontier 直接从当前楼层全局代价地图提取。ROS OccupancyGrid 会把
+# costmap_2d 原始 0~255 代价值转换成 0~100/-1：原始 <200 约等于
+# 发布值 <=78，253/254 约等于 99/100，255 unknown 发布为 -1。
+enabled: true
+# 当前只输出多条件 Frontier 检测结果，不把 Frontier 中心直接发给导航。
+publish_goals: false
+# 2Hz更新让机器人接近当前目标时持续提供新Frontier，供后级提前完成
+# 后级目标生成与全局路径评价；不再等完全停稳后才开始下一轮。
+update_rate: 2.0
+free_threshold: 78
+occupied_threshold: 99
+# 多条件 Frontier 保留规则：普通边界至少20格；边界后方连接到大块未知
+# 空间时放宽到10格；靠近门、窄通道或新区域入口时放宽到5格。
+minimum_frontier_cells: 20
+unknown_backed_frontier_cells: 10
+topology_frontier_cells: 5
+large_unknown_region_area: 1.0
+topology_gateway_radius: 0.80
+geometric_narrow_passage_fallback: true
+geometric_narrow_passage_maximum_width: 1.60
+geometric_narrow_passage_search_distance: 2.0
+frontier_value_filter_enabled: true
+# Frontier检测层不做距离排序、距离优先或候选数量截断；这些全部交给NBV。
+minimum_goal_distance: 0.60
+goal_tolerance: 0.40
+goal_clearance: 0.30
+information_gain_radius: 1.20
+information_gain_weight: 1.0
+path_distance_weight: 0.35
+# 航向连续性：优先选择当前朝向附近的 Frontier；超过 135° 时追加
+# 回头惩罚，避免左右两侧目标来回竞争。
+heading_cost_weight: 0.80
+reverse_heading_threshold: 2.35619449
+reverse_heading_penalty: 2.0
+maximum_plan_candidates: 12
+planner_tolerance: 0.15
+
+# 每个Frontier沿主轴选取最多3个局部Anchor，并沿各Anchor局部未知法向
+# 做二维密集采样。V1仍要求候选中心cost==0。观测射线允许进入Unknown，
+# 只有明确Occupied阻断；0.03m²收益门槛留给后级NBV。
+viewpoint_anchor_spacing: 0.80
+viewpoint_maximum_anchors: 3
+viewpoint_normal_search_radius: 0.60
+viewpoint_clearance: 0.00
+viewpoint_maximum_cost: 0
+# 观测点本身仍严格要求cost==0；这里只放宽“从机器人到观测点之间”的
+# 连通性预筛，允许通过0~78的非致命膨胀区。最终路径仍必须通过后级
+# Cost-aware A*安全校验，避免楼梯/门口因零代价连通域断裂而过早删簇。
+reachability_maximum_cost: 78
+reachability_seed_search_radius: 0.30
+viewpoint_min_distance: 0.45
+viewpoint_max_distance: 1.20
+viewpoint_distance_step: 0.15
+viewpoint_lateral_min: -0.45
+viewpoint_lateral_max: 0.45
+viewpoint_lateral_step: 0.15
+# 棋盘式保留二分之一网格点：仍覆盖完整距离/横向范围，不退化为少数离散距离。
+viewpoint_sample_decimation: 2
+
+# 点簇只按局部无墙自由空间连接；单点簇保留。ID跨帧按Frontier来源、
+# 中心和方向关联，供NBV区分簇内落点更新与真正的跨簇切换。
+# 二分之一网格的最近对角间距约0.212m，0.23m可保持同一安全带连通。
+candidate_cluster_connect_distance: 0.23
+candidate_cluster_tracking_distance: 0.60
+frontier_tracking_distance: 1.00
+structured_candidate_topic: /competition_exploration/clustered_viewpoint_candidates
+
+# Avoid restarting SCAN for small score changes.  A goal is replaced only
+# after it is reached, ceases to be a frontier, or stops making progress.
+minimum_goal_hold_time: 4.0
+# 地图更新造成 Frontier 中心小幅移动时，仍视为同一个目标。
+frontier_match_distance: 0.80
+# 同类 Frontier 只有至少提升 30%，且绝对提升不低于 0.50，才允许
+# 替换当前有效目标。
+goal_switch_relative_improvement: 0.30
+goal_switch_minimum_improvement: 0.50
+goal_timeout: 90.0
+progress_timeout: 20.0
+progress_distance: 0.15
+frontier_valid_radius: 0.45
+blacklist_radius: 0.60
+blacklist_duration: 60.0
+no_frontier_confirm_cycles: 5
+
+# Frontier 后方相邻未知连通区域的硬面积下限；小于 0.08 m^2 时过滤。
+minimum_unknown_area: 0.08
+
+# 已取消房间/区域分层，Frontier在整层建筑内部统一参与NBV评价。
+room_sequence_enabled: false
+rooms_per_floor: 4
+room_completion_unknown_ratio: 0.10
+room_completion_max_frontier_clusters: 2
+
+# Current generated building footprint in map/world coordinates.  Mapping may
+# still display the birth platform and outdoor returns, but they must never
+# become autonomous exploration targets.
+restrict_to_floor_interior: true
+interior_minimum_x: -9.50
+interior_maximum_x: 9.50
+interior_minimum_y: 0.0
+interior_maximum_y: 35.91
+
+# 以下坐标仅作为旧配置保留，不再参与 Frontier 筛选和评分。
+room_focused_exploration: false
+room_minimum_absolute_x: 1.10
+room_maximum_absolute_x: 9.50
+room_minimum_y: 7.85
+room_maximum_y: 35.91
+room_boundary_margin: 0.30
+corridor_route_minimum_x: -1.50
+corridor_route_maximum_x: 1.50
+corridor_route_minimum_y: 0.00
+corridor_route_maximum_y: 35.60
+room_goal_priority_bonus: 0.0
+
+base_frame: base
+goal_topic: /competition_exploration/frontier_goal_proposal
+plan_service: /competition_navigation/cost_aware_plan
+active_floor_topic: /competition_slam/current_floor
+status_topic: /competition_exploration/status
+marker_topic: /competition_exploration/frontiers
+# raw仅用于诊断；现有frontier_clusters现在只发布至少含一个严格可达
+# 观测点的前沿簇，区域状态机和RViz继续使用过滤后的话题。
+raw_frontier_cluster_topic: /competition_exploration/raw_frontier_clusters
+frontier_cluster_topic: /competition_exploration/frontier_clusters
+viewpoint_candidate_topic: /competition_exploration/viewpoint_candidates
+planner_reset_topic: /planning/reset
+floor_0_map_topic: /global_costmap/costmap/costmap
+floor_1_map_topic: /global_costmap_floor_1/costmap/costmap
+floor_2_map_topic: /global_costmap_floor_2/costmap/costmap
+floor_0_gateway_topic: /competition_topology/floor_0/gateways
+floor_1_gateway_topic: /competition_topology/floor_1/gateways
+floor_2_gateway_topic: /competition_topology/floor_2/gateways

@@ -1,0 +1,13 @@
+<launch>
+  <arg name="config"
+       default="$(find competition_topology)/config/topology.yaml"/>
+  <arg name="root_x" default="$(optenv COMPETITION_ROBOT_X 0.0)"/>
+  <arg name="root_y" default="$(optenv COMPETITION_ROBOT_Y -3.2)"/>
+
+  <node pkg="competition_topology" type="topology_map_node"
+        name="competition_topology_map" output="screen" required="true">
+    <rosparam command="load" file="$(arg config)"/>
+    <param name="root_x" value="$(arg root_x)"/>
+    <param name="root_y" value="$(arg root_y)"/>
+  </node>
+</launch>

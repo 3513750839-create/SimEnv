@@ -1,0 +1,46 @@
+# 三层自主探索总任务：一楼 -> 二楼 -> 三楼 -> 一楼 map 原点。
+update_hz: 10.0
+
+exploration_status_topic: /competition_exploration/status
+active_floor_topic: /competition_slam/current_floor
+odometry_topic: /competition_slam/truth/odometry
+manual_goal_topic: /competition_exploration/manual_goal_proposal
+cancel_goal_topic: /competition_exploration/cancel_goal
+nbv_cancel_topic: /competition_exploration/nbv_goal_cancel
+cmd_vel_topic: /cmd_vel
+status_topic: /competition_mission/status
+state_topic: /competition_mission/state
+
+frontier_enable_service: /competition_frontier_explorer/set_enabled
+call_elevator_service: /call_elevator
+elevator_id: elevator_main
+
+# generated_building/elevator_config.yaml 中 elevator_main 的轿厢中心。
+elevator_center_x: 2.76
+elevator_center_y: 2.60
+elevator_goal_yaw: 3.141592653589793
+elevator_arrival_tolerance: 0.20
+
+# 进入轿厢后，机身/头部朝轿门方向（轿门位于西侧，yaw=pi）。
+door_facing_yaw: 3.141592653589793
+yaw_tolerance: 0.08
+yaw_stable_time: 0.60
+turn_kp: 1.25
+turn_min_speed: 0.12
+turn_max_speed: 0.45
+navigation_cancel_settle_time: 0.60
+
+# 电梯到站后给楼层地图、代价地图及探索 Epoch 留出切换时间。
+floor_activation_delay: 2.0
+service_retry_period: 1.0
+goal_republish_period: 1.0
+
+# Frontier 节点发布该文本后，认为当前楼层完成。
+exploration_complete_text: 当前楼层探索完成
+completion_hold_time: 0.50
+
+final_goal_x: 0.0
+final_goal_y: 0.0
+final_goal_yaw: 0.0
+final_arrival_tolerance: 0.20
+map_frame: map

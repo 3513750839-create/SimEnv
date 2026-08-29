@@ -1,0 +1,365 @@
+<launch>
+  <!-- 局部高程图默认关闭；需要时可用 ENABLE_LOCAL_ELEVATION=true 启用。 -->
+  <arg name="enable_local_elevation"
+       default="$(optenv ENABLE_LOCAL_ELEVATION false)"/>
+  <arg name="minimum_range" default="0.1"/>
+  <arg name="maximum_range" default="40.0"/>
+  <arg name="enable_scan_navigation"
+       default="$(optenv ENABLE_SCAN_NAVIGATION false)"/>
+  <arg name="enable_frontier_exploration"
+       default="$(optenv ENABLE_FRONTIER_EXPLORATION false)"/>
+  <!-- odom 原点使用机器人生成瞬间的 base；默认值由 auto.sh 导出的
+       COMPETITION_ROBOT_* 覆盖，因此自定义出生点时也会同步。 -->
+  <arg name="initial_base_x" default="$(optenv COMPETITION_ROBOT_X 0.0)"/>
+  <arg name="initial_base_y" default="$(optenv COMPETITION_ROBOT_Y -3.2)"/>
+  <arg name="initial_base_z" default="$(optenv COMPETITION_ROBOT_Z 0.6)"/>
+  <arg name="initial_base_yaw" default="$(optenv COMPETITION_ROBOT_YAW 1.5708)"/>
+  <!-- odom 原点位于出生 base（默认比一楼地面高 0.6 m），因此一楼
+       地面在 odom 中是 z=-0.6 m。auto.sh 会按实际 robot_z 计算。 -->
+  <arg name="floor_z_in_odom"
+       default="$(optenv COMPETITION_FLOOR_Z_IN_ODOM -0.6)"/>
+  <!-- Gazebo p3d 真值消息带有物理仿真时间戳；不要使用 state_from_gazebo
+       按 ROS 回调时刻重新盖章的 /Odometry_gazebo，转弯时会产生时间错位。 -->
+  <arg name="truth_odom_topic" default="/ground_truth/base_w"/>
+  <arg name="output_map_topic" default="/competition_slam/truth/map"/>
+  <arg name="override_map_topic" default="/competition_slam/fastlio/map"/>
+  <arg name="output_odometry_topic"
+       default="/competition_slam/truth/odometry"/>
+  <arg name="override_odometry_topic"
+       default="/competition_slam/fastlio/odometry"/>
+
+  <param name="/use_sim_time" value="true"/>
+
+  <node pkg="competition_slam" type="livox_message_bridge_node"
+        name="truth_livox_message_bridge" output="screen" required="true">
+    <param name="input_topic" value="/livox/lidar2"/>
+    <param name="output_topic" value="/competition_slam/livox"/>
+    <param name="pointcloud_output_topic" value="/competition_slam/livox_points"/>
+    <param name="minimum_range" value="$(arg minimum_range)"/>
+    <param name="maximum_range" value="$(arg maximum_range)"/>
+    <param name="initial_warmup_frames" value="20"/>
+    <param name="accumulation_frames" value="1"/>
+    <param name="timing_diagnostics" value="true"/>
+    <param name="timing_diagnostic_period" value="5.0"/>
+  </node>
+
+  <!-- 只启动 Fast-LIO 前端；原有 odometry adapter 和 voxel map 由真值节点替代。 -->
+  <include file="$(find competition_slam)/launch/fast_lio.launch">
+    <arg name="enable_odometry_adapter" value="false"/>
+    <arg name="enable_voxel_map" value="false"/>
+    <arg name="enable_raw_path" value="false"/>
+  </include>
+
+  <node pkg="competition_slam" type="gazebo_truth_pose_mapping_node"
+        name="gazebo_truth_pose_mapping" output="screen" required="true">
+    <param name="truth_odom_topic" value="$(arg truth_odom_topic)"/>
+    <param name="fastlio_odometry_topic"
+           value="/competition_slam/fastlio/raw_odometry"/>
+    <param name="cloud_topic" value="/competition_slam/fastlio/cloud_registered"/>
+    <param name="corrected_cloud_topic"
+           value="/competition_slam/fastlio/filtered_cloud"/>
+    <param name="output_odometry_topic" value="$(arg output_odometry_topic)"/>
+    <param name="output_map_topic" value="$(arg output_map_topic)"/>
+    <param name="override_odometry_topic" value="$(arg override_odometry_topic)"/>
+    <param name="override_map_topic" value="$(arg override_map_topic)"/>
+    <param name="truth_frame" value="odom"/>
+    <param name="base_frame" value="base"/>
+    <param name="imu_frame" value="livox_imu_link"/>
+    <param name="rebase_truth_to_initial_base" value="true"/>
+    <param name="initial_base_x" value="$(arg initial_base_x)"/>
+    <param name="initial_base_y" value="$(arg initial_base_y)"/>
+    <param name="initial_base_z" value="$(arg initial_base_z)"/>
+    <param name="initial_base_roll" value="0.0"/>
+    <param name="initial_base_pitch" value="0.0"/>
+    <param name="initial_base_yaw" value="$(arg initial_base_yaw)"/>
+    <param name="leveling_ready_topic"
+           value="/competition_slam/fastlio/leveling_ready"/>
+    <param name="maximum_message_age" value="0.05"/>
+    <!-- 真值源在高负载时仍可能先于点云回调到达；保留更长的仿真时间
+         窗口，匹配时仍严格受 maximum_message_age=0.05 s 限制。 -->
+    <param name="cache_size" value="1000"/>
+    <param name="pending_cloud_limit" value="20"/>
+    <!-- 已取消机器人自身点云过滤，保留原始 Fast-LIO 点云供后续链路
+         直接处理。下面的包围盒参数仅保留作兼容，不再生效。 -->
+    <param name="self_filter_enabled" value="false"/>
+    <param name="self_filter_minimum_x" value="-0.60"/>
+    <param name="self_filter_maximum_x" value="1.00"/>
+    <param name="self_filter_minimum_y" value="-0.80"/>
+    <param name="self_filter_maximum_y" value="0.80"/>
+    <param name="self_filter_minimum_z" value="-0.65"/>
+    <param name="self_filter_maximum_z" value="0.20"/>
+    <param name="minimum_range" value="$(arg minimum_range)"/>
+    <param name="voxel_size" value="0.05"/>
+    <param name="maximum_voxels" value="750000"/>
+    <param name="publish_period" value="1.0"/>
+    <param name="publish_map" value="false"/>
+    <!-- 保留 odom -> fastlio_odom 仅供 TF 调试；后续点云先经过 URDF
+         自身过滤，再进入二维高度滤波，不依赖动态 TF 插值。 -->
+    <param name="publish_alignment_tf" value="true"/>
+  </node>
+
+  <!-- 使用 A1 URDF 碰撞模型删除机身、四条腿、脚和传感器自身点云。
+       输入已经是 odom 坐标，contains test 只判断点是否在模型内部；
+       shadow test 明确关闭，避免把墙后点误删。padding 仅 3 cm。
+       点云虽在 odom 中，filtering frame 仍使用 base；若设为 odom，
+       robot_body_filter 会把整帧点云判成无效并输出 0 点。 -->
+  <node pkg="competition_slam" type="robot_body_filter_node"
+        name="robot_body_filter" output="screen" required="true">
+    <param name="input_topic"
+           value="/competition_slam/fastlio/filtered_cloud"/>
+    <param name="output_topic"
+           value="/competition_slam/fastlio/self_filtered_cloud"/>
+    <param name="queue_size" value="2"/>
+    <rosparam param="filter_chain">
+      - name: a1_urdf_contains_filter
+        type: robot_body_filter/RobotBodyFilterPointCloud2
+        params:
+          filter:
+            keep_clouds_organized: false
+            do_contains_test: true
+            do_shadow_test: false
+          sensor:
+            point_by_point: false
+            min_distance: 0.0
+            # 点云已经是 odom 全局坐标，odom 原点不是雷达原点。
+            # 设为 0 关闭 robot_body_filter 内部的距离裁剪，避免把
+            # x≈30~35 m 的有效点误当成超过 30 m 的点删除。
+            max_distance: 0.0
+          frames:
+            fixed: odom
+            sensor: odom
+            filtering: base
+            output: odom
+          body_model:
+            robot_description_param: robot_description
+            inflation:
+              scale: 1.0
+              padding: 0.03
+              contains_test:
+                scale: 1.0
+                padding: 0.03
+              shadow_test:
+                scale: 1.0
+                padding: 0.0
+          debug:
+            marker:
+              contains: false
+              shadow: false
+            pcl:
+              shadow: false
+    </rosparam>
+  </node>
+
+  <!-- RViz 使用这条 odom 固定坐标系轨迹，不再显示已经漂移的原始
+       fastlio_odom Path。 -->
+  <node pkg="competition_slam" type="odometry_path_node"
+        name="corrected_odometry_path" output="screen" required="true">
+    <param name="input_topic"
+           value="/competition_slam/fastlio/odometry"/>
+    <param name="output_topic"
+           value="/competition_slam/fastlio/corrected_path"/>
+    <param name="target_frame" value="odom"/>
+    <param name="minimum_interval" value="0.1"/>
+    <param name="minimum_translation" value="0.01"/>
+    <param name="minimum_rotation_degrees" value="0.5"/>
+    <param name="maximum_poses" value="5000"/>
+  </node>
+
+  <!-- 真值建图模式同样启动 5 m x 5 m 局部累计点云，只使用 Livox
+       激光雷达；窗口范围内不按时间删除。 -->
+  <node pkg="competition_slam" type="local_elevation_map_node"
+        name="local_elevation_map" output="screen" required="true"
+        if="$(arg enable_local_elevation)">
+    <!-- 真值模式的局部高程图使用 Fast-LIO 已注册、内部完成 IMU
+         去畸变并已校正到 odom 的点云。直接使用原始 /livox_points 会
+         绕过 Fast-LIO 的逐点去畸变，运动时会把墙面重复/拉斜。 -->
+    <param name="lidar_topic"
+           value="/competition_slam/fastlio/self_filtered_cloud"/>
+    <param name="map_topic" value=""/>
+    <param name="odometry_topic" value="/competition_slam/fastlio/odometry"/>
+    <param name="maximum_odometry_age" value="0.05"/>
+    <param name="output_topic" value="/competition_slam/local_elevation/map"/>
+    <param name="odom_frame" value="odom"/>
+    <param name="base_frame" value="base"/>
+    <!-- 以机器人为中心的 3 m x 3 m 局部高程图；使用
+         0.05 m 三维体素保留所有已观测高度层。 -->
+    <param name="minimum_x" value="-1.5"/>
+    <param name="maximum_x" value="1.5"/>
+    <param name="minimum_y" value="-1.5"/>
+    <param name="maximum_y" value="1.5"/>
+    <param name="resolution" value="0.05"/>
+    <param name="minimum_relative_height" value="-0.7"/>
+    <param name="maximum_relative_height" value="0.55"/>
+    <param name="height_bin_size" value="0.02"/>
+    <param name="minimum_live_points" value="3"/>
+    <param name="minimum_history_points" value="3"/>
+    <param name="minimum_map_points" value="1"/>
+    <param name="minimum_map_neighbor_cells" value="3"/>
+    <param name="map_neighbor_radius_cells" value="2"/>
+    <param name="maximum_map_neighbor_height_difference" value="0.04"/>
+    <param name="accumulation_voxel_size" value="0.05"/>
+    <param name="maximum_accumulated_voxels" value="250000"/>
+    <param name="ray_clear_confirm_frames" value="3"/>
+    <param name="ray_clear_window_frames" value="3"/>
+    <param name="ray_clear_enabled" value="true"/>
+    <!-- V1 动态清除：最近回波、三维射线高度穿越和多帧确认。 -->
+    <param name="ray_clear_min_relative_height" value="0.08"/>
+    <param name="ray_clear_max_relative_height" value="10.0"/>
+    <param name="ray_clear_range_margin" value="0.10"/>
+    <param name="ray_clear_angular_tolerance_degrees" value="3.0"/>
+    <!-- 地面点连续两帧确认后，只清除同 XY 栅格中的障碍层。 -->
+    <param name="ray_clear_floor_band_height" value="0.30"/>
+    <param name="ray_clear_floor_point_tolerance" value="0.08"/>
+    <param name="ray_clear_floor_assisted_min_height" value="0.08"/>
+    <param name="ray_clear_z_margin" value="0.05"/>
+    <param name="ground_replace_confirm_frames" value="2"/>
+    <param name="ray_clear_floor_frame" value="competition_floor_scan"/>
+    <param name="minimum_sensor_range" value="0.1"/>
+    <param name="maximum_sensor_range" value="5.0"/>
+    <param name="publish_period" value="0.08"/>
+  </node>
+
+  <!-- 真值模式同样使用 V1 高程边缘检测；输入仍是局部高程累计点云，
+       不直接读取 Gazebo 真值或原始 Livox 点云。 -->
+  <node pkg="competition_slam" type="elevation_edge_detector_node"
+        name="elevation_edge_detector" output="screen" required="true">
+    <param name="input_topic" value="/competition_slam/local_elevation/map"/>
+    <param name="target_frame" value="map"/>
+    <param name="base_frame" value="base"/>
+    <param name="active_floor_topic" value="/competition_slam/current_floor"/>
+    <param name="floor_z_topic" value="/competition_slam/current_floor_z_map"/>
+    <param name="floor_count" value="3"/>
+    <param name="floor_0_z" value="0.0"/>
+    <param name="floor_1_z" value="2.6"/>
+    <param name="floor_2_z" value="5.2"/>
+    <param name="minimum_x" value="-15.0"/>
+    <param name="maximum_x" value="15.0"/>
+    <param name="minimum_y" value="-4.0"/>
+    <param name="maximum_y" value="36.5"/>
+    <param name="resolution" value="0.03"/>
+    <param name="ground_height_tolerance" value="0.05"/>
+    <param name="minimum_ground_confidence" value="0.40"/>
+    <param name="minimum_ground_observations" value="3"/>
+    <param name="maximum_ground_roughness" value="0.06"/>
+    <param name="ground_history_frames" value="5"/>
+    <param name="ground_confirm_hits" value="3"/>
+    <param name="min_edge_length" value="0.30"/>
+    <param name="unknown_depth" value="0.30"/>
+    <param name="density_window" value="0.30"/>
+    <param name="min_ground_coverage" value="0.55"/>
+    <param name="map_border_ignore" value="0.20"/>
+    <param name="edge_confirm_frames" value="3"/>
+    <param name="edge_safety_margin" value="0.30"/>
+    <param name="local_minimum_x" value="-1.5"/>
+    <param name="local_maximum_x" value="1.5"/>
+    <param name="local_minimum_y" value="-1.5"/>
+    <param name="local_maximum_y" value="1.5"/>
+    <param name="local_boundary_margin" value="0.20"/>
+    <param name="floor_0_output_topic" value="/competition_slam/floor_0/edge_layer"/>
+    <param name="floor_1_output_topic" value="/competition_slam/floor_1/edge_layer"/>
+    <param name="floor_2_output_topic" value="/competition_slam/floor_2/edge_layer"/>
+  </node>
+
+  <node pkg="competition_slam" type="floor_scan_frame_node"
+        name="floor_scan_frame" output="screen" required="true">
+    <param name="odometry_topic"
+           value="/competition_slam/fastlio/odometry"/>
+    <param name="odom_frame" value="odom"/>
+    <param name="base_frame" value="base"/>
+    <param name="sensor_frame" value="laser_livox"/>
+    <param name="output_frame" value="competition_floor_scan"/>
+    <param name="floor_z" value="$(arg floor_z_in_odom)"/>
+    <!-- 状态机发布 map 坐标系楼层高度 0/2.6/5.2；节点负责转换到 odom。 -->
+    <param name="floor_z_map_topic"
+           value="/competition_slam/current_floor_z_map"/>
+    <param name="floor_z_map_frame" value="map"/>
+    <param name="initial_floor_z_map" value="0.0"/>
+  </node>
+
+  <node pkg="pointcloud_to_laserscan" type="pointcloud_to_laserscan_node"
+        name="livox_pointcloud_to_laserscan" output="screen" required="true">
+    <remap from="cloud_in" to="/competition_slam/fastlio/self_filtered_cloud"/>
+    <remap from="scan" to="/competition_slam/scan"/>
+    <param name="target_frame" value="competition_floor_scan"/>
+    <param name="transform_tolerance" value="0.05"/>
+    <param name="min_height" value="0.13"/>
+    <param name="max_height" value="0.80"/>
+    <param name="angle_min" value="-3.141592654"/>
+    <param name="angle_max" value="3.141592654"/>
+    <param name="angle_increment" value="0.004363323"/>
+    <param name="range_min" value="0.10"/>
+    <param name="range_max" value="$(arg maximum_range)"/>
+    <param name="use_inf" value="true"/>
+    <param name="inf_epsilon" value="1.0"/>
+  </node>
+
+  <!-- 近地面真实回波只用于自由空间射线；障碍端点仍由
+       0.13~0.80 m 高度通道独立决定。 -->
+  <node pkg="pointcloud_to_laserscan" type="pointcloud_to_laserscan_node"
+        name="livox_visibility_pointcloud_to_laserscan" output="screen"
+        required="true">
+    <remap from="cloud_in"
+           to="/competition_slam/fastlio/self_filtered_cloud"/>
+    <remap from="scan" to="/competition_slam/visibility_scan"/>
+    <param name="target_frame" value="competition_floor_scan"/>
+    <param name="transform_tolerance" value="0.05"/>
+    <param name="min_height" value="-0.05"/>
+    <param name="max_height" value="0.08"/>
+    <param name="angle_min" value="-3.141592654"/>
+    <param name="angle_max" value="3.141592654"/>
+    <param name="angle_increment" value="0.004363323"/>
+    <param name="range_min" value="0.10"/>
+    <param name="range_max" value="20.0"/>
+    <param name="use_inf" value="true"/>
+    <param name="inf_epsilon" value="1.0"/>
+  </node>
+
+  <node pkg="competition_slam" type="scan_occupancy_map_node"
+        name="scan_occupancy_map" output="screen" required="true">
+    <param name="input_topic" value="/competition_slam/scan"/>
+    <param name="visibility_input_topic"
+           value="/competition_slam/visibility_scan"/>
+    <param name="visibility_max_age" value="0.20"/>
+    <param name="output_topic" value="/competition_slam/global_height_map"/>
+    <!-- 全局栅格继续位于建筑 map/world 坐标系，门口白名单坐标不变。 -->
+    <param name="target_frame" value="map"/>
+    <param name="active_floor_topic" value="/competition_slam/current_floor"/>
+    <param name="floor_count" value="3"/>
+    <param name="floor_0_z" value="0.0"/>
+    <param name="floor_1_z" value="2.6"/>
+    <param name="floor_2_z" value="5.2"/>
+    <param name="floor_1_output_topic"
+           value="/competition_slam/floor_1/global_height_map"/>
+    <param name="floor_2_output_topic"
+           value="/competition_slam/floor_2/global_height_map"/>
+    <param name="minimum_x" value="-15.0"/>
+    <param name="maximum_x" value="15.0"/>
+    <param name="minimum_y" value="-4.0"/>
+    <param name="maximum_y" value="36.5"/>
+    <param name="resolution" value="0.03"/>
+    <!-- 已取消门前两个强制白色/可通行矩形，地图只由真实雷达回波决定。 -->
+    <param name="force_free_rectangle_1_enabled" value="false"/>
+    <param name="force_free_rectangle_1_minimum_x" value="-2.5"/>
+    <param name="force_free_rectangle_1_maximum_x" value="2.25"/>
+    <param name="force_free_rectangle_1_minimum_y" value="-2.8"/>
+    <param name="force_free_rectangle_1_maximum_y" value="-0.5"/>
+    <param name="force_free_rectangle_2_enabled" value="false"/>
+    <param name="force_free_rectangle_2_minimum_x" value="-0.5"/>
+    <param name="force_free_rectangle_2_maximum_x" value="0.5"/>
+    <param name="force_free_rectangle_2_minimum_y" value="-0.5"/>
+    <param name="force_free_rectangle_2_maximum_y" value="0.5"/>
+  </node>
+
+  <!-- ROS1 Navigation Stack 全局代价地图：只消费高度滤波后的二维地图。 -->
+  <include file="$(find competition_slam)/launch/global_costmap.launch"/>
+  <!-- Cost-aware A* 输出 map 路径，随后由 map->odom 适配器交给 SCAN。 -->
+  <include file="$(find competition_navigation)/launch/cost_aware_navigation.launch"/>
+
+  <include if="$(arg enable_scan_navigation)"
+           file="$(find competition_navigation)/launch/scan_navigation.launch">
+  </include>
+
+  <!-- Frontier 使用真值校正后的同一张二维高度滤波地图生成导航目标。 -->
+  <include if="$(arg enable_frontier_exploration)"
+           file="$(find competition_exploration)/launch/explore.launch"/>
+</launch>

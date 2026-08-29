@@ -1,0 +1,7 @@
+<library path="lib/libcompetition_slam_elevation_edge_layer">
+  <class name="competition_slam/ElevationEdgeLayer"
+         type="competition_slam::ElevationEdgeLayer"
+         base_class_type="costmap_2d::Layer">
+    <description>将高程地图确认的镂空边缘写入当前楼层致命障碍层。</description>
+  </class>
+</library>

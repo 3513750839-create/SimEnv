@@ -1,0 +1,7 @@
+string elevator_id
+---
+bool accepted
+int32 current_floor
+string state
+bool doors_open
+string message

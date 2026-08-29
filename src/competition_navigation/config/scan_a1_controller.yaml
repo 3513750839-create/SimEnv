@@ -1,0 +1,100 @@
+# Generic SCAN B-spline follower tuned for A1's RL velocity interface.
+time_forward: 0.35
+# 航向至少观察前方0.60m的轨迹，避免低速时近距离前视点绕着机体跳变。
+heading_lookahead_distance: 0.60
+# 允许有限的横向误差修正，但不允许其把局部路径方向翻转。
+heading_cross_track_limit: 0.30
+# 新B样条到来时，期望航向最多以该速度连续变化。
+max_heading_reference_rate: 1.50
+# A1可以边走边转。约40度只开始连续降速，不再触发停车；只有航向接近
+# 反向（约80度）才进入原地对准，避免普通拐角出现“走—停—转—走”。
+heading_error_threshold: 0.70
+rotate_only_heading_threshold: 1.40
+# Exit explicit in-place alignment after the body is within about 29 degrees
+# of the path tangent; a tighter 0.15 rad threshold makes the robot keep
+# rotating unnecessarily before it can resume translation.
+heading_release_threshold: 0.50
+# While below the rotate-only threshold, retain part of the planned forward
+# speed instead of tapering it all the way to zero.
+minimum_heading_speed_scale: 0.20
+kp_pos: 0.80
+kp_yaw: 1.40
+# A1 实际前向速度上限。必须与 SCAN planner 和 relay 的限幅一致。
+max_vx: 0.60
+# 允许少量横移来消除B样条跟踪的横向误差；保持远小于前进速度，
+# 避免四足在转弯和过台阶时出现大幅侧向摆动。
+max_vy: 0.08
+max_vyaw: 0.75
+max_yaw_accel: 1.20
+finish_dist: 0.15
+# A1机身在步态中会产生约10cm量级的瞬时摆动。起点容差放宽到15cm，
+# 仍小于持续跟踪误差阈值；超过后控制器会停车并主动重复请求真值重规划。
+max_trajectory_start_error: 0.15
+# 轨迹拒绝后的恢复请求周期，防止单次重规划消息处于FSM状态切换窗口而丢失。
+rejected_trajectory_replan_period: 0.50
+# 与FSM一致：仅在确实静止且无旧轨迹时允许较大初始转向。
+stationary_start_speed_threshold: 0.08
+moving_speed_threshold: 0.12
+stationary_confirm_time: 0.40
+no_progress_distance: 0.05
+no_progress_time: 1.00
+# 持续偏离局部轨迹时，停止并从真值里程计位置重新规划。
+# A1 gait/body sway regularly creates 13--15 cm transient tracking error.
+# Keep the truth-pose collision guard, but do not stop and regenerate the
+# spline until the sustained centerline error is genuinely larger.
+max_tracking_error: 0.25
+# 连续多次超限才重规划，过滤四足步态造成的瞬时机身摆动。
+tracking_error_confirm_cycles: 8
+# 新局部轨迹前0.60秒的平均切线不能相对当前执行方向翻转超过约70度。
+# 这不是放宽航向冻结，而是在轨迹进入控制器前直接拒绝近180度跳变。
+maximum_initial_tangent_error: 1.22
+# 未确认卡住的低速阶段仍限制在约86度；确认静止恢复且旋转扫掠
+# 无碰撞后，允许完整180度原地对准，再从新航向开始执行轨迹。
+low_speed_initial_tangent_error: 1.50
+maximum_stationary_alignment_error: 3.141592653589793
+initial_tangent_check_time: 0.60
+
+# FSM和控制器必须使用同一个轨迹时间轴。规划速度已统一为0.60m/s，
+# 因此不单独缩放控制器时钟，避免FSM先判定局部段结束。
+adaptive_trajectory_clock: false
+minimum_trajectory_time_scale: 0.15
+trajectory_clock_speed_epsilon: 0.05
+
+# 基于SCAN原始三维占据点云和A1双圆柱外缘的邻障自适应减速。
+# 这里读取未膨胀的occupancy；不能读取occupancy_inflate，否则会重复
+# 计算0.20m机体半径和0.15m软膨胀距离。
+obstacle_speed_control:
+  enable: true
+  occupancy_topic: /grid_map/occupancy
+  frame_id: odom
+
+  max_forward_speed: 0.60
+  min_forward_speed: 0.15
+  # 仅当机身外缘距离障碍小于 10 cm 时开始减速。
+  slow_distance: 0.10
+  critical_distance: 0.08
+  release_distance: 0.24
+
+  max_acceleration: 0.50
+  max_deceleration: 0.60
+  distance_filter_alpha: 0.40
+
+  # 单帧误检不能直接触发停车；连续3帧临界才进入CRITICAL，
+  # 连续2帧恢复后才解除，避免安全状态来回跳变。
+  critical_confirm_frames: 3
+  critical_release_confirm_frames: 2
+
+  # 邻障减速只服务于前进方向。狭窄通道里的平行侧墙由SCAN硬碰撞
+  # 模型保护，不能因为落入过宽的前向扇区而把平移直接冻结。
+  check_forward_only: true
+  forward_sector_half_angle: 0.87  # 约50度；排除纯侧墙，保留正前方障碍
+  occupancy_timeout: 0.50
+
+  # 必须与scan_a1_planner.yaml中的双圆柱参数保持一致。
+  double_cylinder_radius: 0.17
+  # 与SCAN双圆柱模型一致：前后圆心间距0.30m。
+  double_cylinder_offset: 0.15
+  # 与SCAN障碍体素对机身高度切片的上下膨胀范围对应。
+  query_z_below_body: 0.30
+  query_z_above_body: 0.05
+  critical_replan_period: 0.50

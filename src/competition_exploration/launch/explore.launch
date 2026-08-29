@@ -1,0 +1,108 @@
+<launch>
+  <arg name="enabled" default="true"/>
+  <!-- 预览默认不驱动机器人；一键启动时设置
+       PUBLISH_EXPLORATION_GOALS=true 才把最佳收益目标交给导航。 -->
+  <arg name="publish_frontier_goals"
+       default="$(optenv PUBLISH_EXPLORATION_GOALS false)"/>
+  <!-- SCAN 直接消费最终 /move_base_simple/goal；仲裁器在探索启动时
+       同时负责把 NBV/手工提案串行化到该话题。 -->
+  <arg name="goal_topic" default="/move_base_simple/goal"/>
+  <arg name="nbv_goal_proposal_topic"
+       default="/competition_exploration/nbv_goal_proposal"/>
+  <arg name="active_floor_topic" default="/competition_slam/current_floor"/>
+  <!-- 出生点位于建筑入口外时，先走到门内固定点，为严格安全净空的
+       Frontier观测点生成建立首块可通行地图。可由环境变量显式关闭。 -->
+  <arg name="startup_entry_goal_enabled"
+       default="$(optenv ENABLE_STARTUP_ENTRY_GOAL true)"/>
+
+  <node pkg="competition_exploration"
+        type="exploration_goal_dispatcher_node"
+        name="competition_exploration_goal_dispatcher"
+        output="screen" required="true">
+    <param name="manual_proposal_topic"
+           value="/competition_exploration/manual_goal_proposal"/>
+    <param name="nbv_proposal_topic" value="$(arg nbv_goal_proposal_topic)"/>
+    <param name="final_goal_topic" value="$(arg goal_topic)"/>
+    <param name="navigation_cancel_topic"
+           value="/competition_navigation/cancel_goal"/>
+    <param name="navigation_cancel_ack_topic"
+           value="/competition_navigation/cancel_ack"/>
+    <param name="navigation_pause_topic"
+           value="/competition_slam/elevator_navigation_paused"/>
+    <param name="region_state_topic"
+           value="/competition_exploration/region_state"/>
+    <param name="startup_entry_goal_enabled"
+           value="$(arg startup_entry_goal_enabled)"/>
+    <!-- 普通NBV目标更新不再先取消旧轨迹；旧路径继续执行，直到新的
+         Cost-aware全局路径通过安全检查并由Active/Pending管理器接管。 -->
+    <param name="atomic_goal_handover" value="true"/>
+    <param name="retain_active_goal_without_successor" value="true"/>
+    <param name="enable_next_goal_prefetch" value="false"/>
+    <param name="enable_direct_sibling_transit" value="true"/>
+    <param name="require_cancel_ack" value="false"/>
+  </node>
+
+  <node pkg="competition_exploration" type="frontier_explorer_node"
+        name="competition_frontier_explorer" output="screen" required="true">
+    <rosparam command="load"
+              file="$(find competition_exploration)/config/frontier_exploration.yaml"/>
+    <param name="enabled" value="$(arg enabled)"/>
+    <!-- Frontier节点只负责多条件边界检测，不直接接管导航。 -->
+    <param name="publish_goals" value="false"/>
+    <param name="goal_topic"
+           value="/competition_exploration/frontier_goal_proposal"/>
+    <param name="active_floor_topic" value="$(arg active_floor_topic)"/>
+    <!-- Frontier only publishes observations. It never advertises the final
+         navigation goal publisher. -->
+    <!-- 输出保留给后续探索目标生成器；门/窄通道价值直接来自拓扑节点。 -->
+    <param name="raw_frontier_cluster_topic"
+           value="/competition_exploration/raw_frontier_clusters"/>
+    <param name="frontier_cluster_topic"
+           value="/competition_exploration/frontier_clusters"/>
+    <param name="viewpoint_candidate_topic"
+           value="/competition_exploration/viewpoint_candidates"/>
+    <param name="structured_candidate_topic"
+           value="/competition_exploration/raw_clustered_viewpoint_candidates"/>
+  </node>
+
+  <!-- 使用 topology 已有的区域标注做上层状态控制：ROOT/COMMON自由探索，
+       确认进入ROOM后只放行该房间内部候选。 -->
+  <node pkg="competition_exploration" type="exploration_region_fsm_node"
+        name="competition_exploration_region_fsm" output="screen"
+        required="true">
+    <rosparam command="load"
+              file="$(find competition_exploration)/config/region_exploration_fsm.yaml"/>
+    <param name="active_floor_topic" value="$(arg active_floor_topic)"/>
+  </node>
+
+  <!-- COMMON-SB只读取拓扑标注和占据地图，发布分段结构边界诊断；
+       它不订阅、不改写候选，也不参与NBV目标选择。 -->
+  <node pkg="competition_exploration" type="common_segmented_boundary_node"
+        name="competition_common_segmented_boundary" output="screen"
+        required="true">
+    <rosparam command="load"
+              file="$(find competition_exploration)/config/common_segmented_boundary.yaml"/>
+    <param name="active_floor_topic" value="$(arg active_floor_topic)"/>
+  </node>
+
+  <node pkg="competition_exploration" type="path_utility_evaluator_node"
+        name="competition_path_utility_evaluator" output="screen"
+        required="true">
+    <rosparam command="load"
+              file="$(find competition_exploration)/config/path_utility.yaml"/>
+    <param name="publish_goals" value="$(arg publish_frontier_goals)"/>
+    <!-- This is a short-lived proposal, not the final navigation topic. -->
+    <param name="goal_topic" value="$(arg nbv_goal_proposal_topic)"/>
+    <!-- Only footprint-safe, free-space viewpoints enter NBV evaluation. -->
+    <param name="structured_candidate_topic"
+           value="/competition_exploration/clustered_viewpoint_candidates"/>
+    <param name="active_floor_topic" value="$(arg active_floor_topic)"/>
+    <param name="region_state_topic"
+           value="/competition_exploration/region_state"/>
+    <param name="region_stats_topic"
+           value="/competition_exploration/region_exploration_stats"/>
+    <param name="exploration_mode_topic"
+           value="/competition_exploration/exploration_mode"/>
+  </node>
+
+</launch>

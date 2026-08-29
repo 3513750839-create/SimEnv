@@ -1,0 +1,28 @@
+<launch>
+  <arg name="auto_step" default="true"/>
+  <arg name="shadow_mode" default="false"/>
+  <arg name="control_rate" default="500"/>
+  <node pkg="competition_control" type="terrain_qp_controller_node"
+        name="terrain_qp_controller" output="screen" required="true">
+    <param name="auto_step" value="$(arg auto_step)"/>
+    <param name="shadow_mode" value="$(arg shadow_mode)"/>
+    <param name="control_rate" value="$(arg control_rate)"/>
+    <param name="elevation_topic" value="/competition_slam/local_elevation/map"/>
+    <param name="cmd_vel_topic" value="/cmd_vel"/>
+    <param name="cmd_vel_timeout" value="0.35"/>
+    <param name="maximum_cmd_linear_x" value="0.35"/>
+    <param name="maximum_cmd_linear_y" value="0.20"/>
+    <param name="maximum_cmd_angular_z" value="0.80"/>
+    <param name="odometry_topic" value="/competition_slam/fastlio/odometry"/>
+    <!-- 控制器与 Fast-LIO 使用同一枚雷达 IMU，避免本体 IMU 与雷达 IMU
+         的时间戳/外参不一致导致姿态和 GRF-QP 输入分叉。 -->
+    <param name="imu_topic" value="/livox/imu"/>
+    <param name="imu_frame" value="livox_imu_link"/>
+    <param name="base_frame" value="base"/>
+    <param name="contact_threshold" value="3.0"/>
+    <param name="approach_speed" value="0.05"/>
+    <param name="swing_duration" value="0.75"/>
+    <param name="swing_clearance" value="0.10"/>
+    <param name="landing_inset" value="0.15"/>
+  </node>
+</launch>

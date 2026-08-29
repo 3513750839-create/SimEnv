@@ -1,0 +1,66 @@
+# COMMON-SB V1：仅用于COMMON分段结构边界识别和RViz诊断。
+# 本节点不订阅候选、不发布候选，也不参与NBV评分或目标切换。
+enabled: true
+update_rate: 2.0
+
+# 当前COMMON外扩2m作为识别ROI。未标注Unknown只作为拟自由连通支撑，
+# 不能直接生成结构墙；最终墙段仍必须由原始Occupied栅格支撑。
+boundary_roi_margin: 2.0
+unknown_as_virtual_free: true
+exclude_other_regions: true
+occupied_threshold: 65
+wall_contact_radius: 0.15
+minimum_segment_length: 0.80
+minimum_rejected_length: 0.30
+reject_internal_obstacles: true
+support_sample_resolution: 0.15
+
+# Gazebo 当前场景的一楼 COMMON 外墙中心线先验（x1,y1,x2,y2）。
+# 只有占据栅格/激光实际扫到且落在这些墙段附近的轮廓点，才会被
+# 认定为 COMMON 外墙；未观测区域仍保持未知，不会被先验直接涂成墙。
+# 墙厚为 0.18 m，truth_wall_match_radius 覆盖栅格误差和墙厚。
+truth_wall_filter_enabled: true
+truth_wall_match_radius: 0.14
+truth_wall_endpoint_radius: 0.06
+truth_wall_segments:
+  # 大厅西、东外墙
+  - [-9.91, 0.09, -9.91, 7.85]
+  - [ 9.91, 0.09,  9.91, 7.85]
+  # 大厅南墙（主入口间隙为 [-1.02, 1.02]）
+  - [-10.00, 0.09, -1.02, 0.09]
+  - [  1.02, 0.09, 10.00, 0.09]
+  # 大厅北侧两段房间南墙
+  - [-9.50, 7.94, -1.10, 7.94]
+  - [ 1.10, 7.94,  9.50, 7.94]
+  # 走廊左侧墙，房间门洞处断开
+  - [-1.01,  7.85, -1.01, 14.265]
+  - [-1.01, 15.465, -1.01, 21.88]
+  - [-1.01, 21.88, -1.01, 28.295]
+  - [-1.01, 29.495, -1.01, 35.91]
+  # 走廊右侧墙，房间门洞处断开
+  - [ 1.01,  7.85,  1.01, 14.265]
+  - [ 1.01, 15.465,  1.01, 21.88]
+  - [ 1.01, 21.88,  1.01, 28.295]
+  - [ 1.01, 29.495,  1.01, 35.91]
+  # 走廊顶部封墙
+  - [-1.10, 35.91, 1.10, 35.91]
+
+# COMMON/ROOM切口严格使用拓扑图提供的Portal.start/end，不从标签边缘猜门洞。
+portal_gate_enabled: true
+portal_gate_thickness: 0.18
+
+base_frame: base
+region_state_topic: /competition_exploration/region_state
+active_floor_topic: /competition_slam/current_floor
+marker_topic: /competition_exploration/common_segmented_boundary_markers
+status_topic: /competition_exploration/common_segmented_boundary_status
+
+floor_0_region_label_topic: /competition_topology/floor_0/region_labels
+floor_1_region_label_topic: /competition_topology/floor_1/region_labels
+floor_2_region_label_topic: /competition_topology/floor_2/region_labels
+floor_0_region_graph_topic: /competition_topology/floor_0/region_graph
+floor_1_region_graph_topic: /competition_topology/floor_1/region_graph
+floor_2_region_graph_topic: /competition_topology/floor_2/region_graph
+floor_0_occupancy_topic: /competition_slam/global_costmap_map
+floor_1_occupancy_topic: /competition_slam/floor_1/global_costmap_map
+floor_2_occupancy_topic: /competition_slam/floor_2/global_costmap_map

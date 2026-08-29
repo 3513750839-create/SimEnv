@@ -1,0 +1,126 @@
+<launch>
+  <arg name="world_frame" default="odom"/>
+  <arg name="base_frame" default="base"/>
+  <arg name="sensor_frame" default="laser_livox"/>
+  <arg name="cloud_topic"
+       default="/competition_slam/fastlio/self_filtered_cloud"/>
+  <arg name="odometry_topic"
+       default="/competition_slam/truth/odometry"/>
+  <arg name="active_floor_topic"
+       default="/competition_slam/current_floor"/>
+  <arg name="cancel_goal_topic"
+       default="/competition_navigation/cancel_goal"/>
+  <arg name="floor_z_0"
+       default="$(optenv COMPETITION_FLOOR_Z_IN_ODOM -0.6)"/>
+  <arg name="floor_z_1" default="$(eval float(arg('floor_z_0')) + 2.6)"/>
+  <arg name="floor_z_2" default="$(eval float(arg('floor_z_0')) + 5.2)"/>
+  <arg name="shadow_mode" default="$(optenv SCAN_SHADOW_MODE false)"/>
+  <arg name="cmd_vel_output" default="/cmd_vel"/>
+
+  <!-- Pair every registered cloud with truth odometry and calculate the
+       actual Livox origin from the A1 TF tree. -->
+  <node pkg="competition_navigation" type="scan_sensor_adapter_node"
+        name="scan_sensor_adapter" output="screen" required="true">
+    <param name="cloud_topic" value="$(arg cloud_topic)"/>
+    <param name="odometry_topic" value="$(arg odometry_topic)"/>
+    <param name="output_cloud_topic"
+           value="/competition_navigation/scan/cloud"/>
+    <param name="output_body_pose_topic"
+           value="/competition_navigation/scan/body_pose"/>
+    <param name="output_sensor_pose_topic"
+           value="/competition_navigation/scan/sensor_pose"/>
+    <param name="world_frame" value="$(arg world_frame)"/>
+    <param name="base_frame" value="$(arg base_frame)"/>
+    <param name="sensor_frame" value="$(arg sensor_frame)"/>
+    <param name="maximum_time_offset" value="0.05"/>
+  </node>
+
+  <!-- The FSM and controller use truth body odometry directly.  The global
+       path adapter publishes the transformed reference on /initial_path. -->
+  <param name="/body_pose_topic" value="$(arg odometry_topic)"/>
+
+  <node pkg="scan_planner" type="scan_planner_node"
+        name="scan_planner_node" output="screen" required="true"
+        clear_params="true">
+    <rosparam command="load"
+              file="$(find competition_navigation)/config/scan_a1_planner.yaml"/>
+    <param name="grid_map/ground_height" value="$(arg floor_z_0)"/>
+    <param name="grid_map/floor_z_0" value="$(arg floor_z_0)"/>
+    <param name="grid_map/floor_z_1" value="$(arg floor_z_1)"/>
+    <param name="grid_map/floor_z_2" value="$(arg floor_z_2)"/>
+    <param name="grid_map/active_floor_topic"
+           value="$(arg active_floor_topic)"/>
+    <param name="cancel_goal_topic" value="$(arg cancel_goal_topic)"/>
+    <remap from="/grid_map/cloud"
+           to="/competition_navigation/scan/cloud"/>
+    <remap from="/grid_map/body_pose"
+           to="/competition_navigation/scan/body_pose"/>
+    <remap from="/grid_map/sensor_pose"
+           to="/competition_navigation/scan/sensor_pose"/>
+  </node>
+
+  <node pkg="scan_planner" type="closed_loop_controller"
+        name="scan_closed_loop_controller" output="screen" required="true">
+    <rosparam command="load"
+              file="$(find competition_navigation)/config/scan_a1_controller.yaml"/>
+    <param name="cancel_goal_topic" value="$(arg cancel_goal_topic)"/>
+    <remap from="cmd_vel" to="/scan/cmd_vel"/>
+  </node>
+
+  <!-- SCAN 速度经过限幅与超时停车后，唯一转发到 junior_ctrl。 -->
+  <node pkg="competition_navigation" type="scan_cmd_vel_relay_node"
+        name="scan_cmd_vel_relay" output="screen" required="true">
+    <param name="scan_topic" value="/scan/cmd_vel"/>
+    <param name="output_topic" value="$(arg cmd_vel_output)"/>
+    <param name="enabled" value="$(eval not arg('shadow_mode'))"/>
+    <param name="source_timeout" value="0.50"/>
+    <!-- A1 前向最大速度为 0.60m/s，与 SCAN controller/planner 一致。 -->
+    <param name="maximum_linear_x" value="0.60"/>
+    <!-- 与闭环控制器保持一致，只允许用于轨迹纠偏的小幅横移。 -->
+    <param name="maximum_linear_y" value="0.08"/>
+    <param name="maximum_angular_z" value="0.75"/>
+  </node>
+
+  <!-- 防止 SCAN 偶发无速度输出后永久等待。恢复节点只触发重规划/清理，
+       不直接向底层注入速度，正常到达目标（距离 <= 0.5m）不会触发。 -->
+  <node pkg="competition_navigation" type="navigation_recovery_node"
+        name="navigation_recovery" output="screen" required="true">
+    <param name="odometry_topic" value="$(arg odometry_topic)"/>
+    <param name="goal_topic" value="/move_base_simple/goal"/>
+    <param name="force_replan_topic" value="/planning/force_replan"/>
+    <param name="goal_reissue_topic"
+           value="/competition_exploration/reissue_goal"/>
+    <param name="reset_topic" value="/planning/reset"/>
+    <param name="trajectory_reset_topic"
+           value="/planning/reset_trajectory"/>
+    <param name="planning_status_topic" value="/planning/status"/>
+    <param name="heading_alignment_active_topic"
+           value="/planning/heading_alignment_active"/>
+    <param name="cancel_goal_topic" value="$(arg cancel_goal_topic)"/>
+    <param name="map_refill_cloud_topic"
+           value="/competition_navigation/scan/cloud"/>
+    <param name="region_map_topic"
+           value="/competition_exploration/region_map"/>
+    <param name="excluded_regions_topic"
+           value="/competition_exploration/excluded_regions"/>
+    <param name="global_frame" value="map"/>
+    <param name="base_frame" value="$(arg base_frame)"/>
+    <param name="stop_speed_threshold" value="0.02"/>
+    <!-- 普通静止仍按真实位移恢复；控制器明确发布的原地对准状态拥有独立
+         7秒宽限，覆盖接近180度的受限角速度旋转，超时后仍进入分级恢复。 -->
+    <param name="progress_window" value="3.0"/>
+    <param name="heading_alignment_grace_period" value="7.0"/>
+    <param name="minimum_goal_distance" value="0.25"/>
+    <param name="progress_reset_distance" value="0.05"/>
+    <param name="planning_failure_window" value="2.0"/>
+    <param name="planning_failure_limit" value="5"/>
+    <param name="valid_trajectory_timeout" value="1.5"/>
+    <param name="recovery_interval" value="1.5"/>
+    <param name="max_recoveries" value="3"/>
+    <param name="cooldown_after_exhaustion" value="10.0"/>
+    <!-- 完整清图后先等待点云重建，再重新发送目标，避免在空地图上抢跑。 -->
+    <param name="map_refill_minimum_frames" value="5"/>
+    <param name="map_refill_minimum_delay" value="0.8"/>
+    <param name="map_refill_maximum_wait" value="2.0"/>
+  </node>
+</launch>
