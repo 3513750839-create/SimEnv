@@ -127,6 +127,9 @@ smooth_evidence_required: 2
 normal_evidence_required: 2
 disruptive_evidence_required: 3
 minimum_challenger_observations: 2
+# 同一Frontier上的最佳采样点会随地图更新移动；1.5m内仍视为同一挑战
+# 分支并延续证据，避免密集候选轮流成为第一名时永远停在obs=1。
+challenger_family_match_distance: 1.50
 
 # 下面两个investment参数仅供旧策略回退使用；滚动时域使用上面的
 # 衰减commitment cost，不会随着行驶距离增加而持续粘住旧目标。
@@ -183,6 +186,13 @@ strong_disruptive_hold_time: 1.50
 accepted_gain_minimum: 0.50
 gain_ema_alpha: 0.35
 fulfillment_margin_discount: 0.00
+
+# 当前活动目标的平滑实时总增益低于0.25m^2时，认为该观测方向已经耗尽。
+# 只要存在总增益不少于0.10m^2的其他安全可达分支，就立即释放旧目标，
+# 不等待到达几何终点，也不再叠加承诺/跳变/连续证据门槛。
+depleted_goal_immediate_switch: true
+depleted_goal_gain_threshold: 0.25
+depleted_challenger_gain_minimum: 0.10
 
 # 当前目标无法生成安全全局路径属于失效事件，立即释放，不受动态保持限制；
 # 仅信息收益沿途下降不算安全失效，仍按实时效用和抢占成本比较。

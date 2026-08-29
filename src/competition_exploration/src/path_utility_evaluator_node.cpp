@@ -372,6 +372,8 @@ class PathUtilityEvaluator {
                                disruptive_evidence_required_, 3);
     private_node_handle_.param("minimum_challenger_observations",
                                minimum_challenger_observations_, 2);
+    private_node_handle_.param("challenger_family_match_distance",
+                               challenger_family_match_distance_, 1.50);
     private_node_handle_.param("same_goal_direct_radius",
                                same_goal_direct_radius_, 0.25);
     private_node_handle_.param("intra_cluster_switch_margin",
@@ -404,6 +406,12 @@ class PathUtilityEvaluator {
                                strong_disruptive_hold_time_, 1.50);
     private_node_handle_.param("accepted_gain_minimum",
                                accepted_gain_minimum_, 0.50);
+    private_node_handle_.param("depleted_goal_immediate_switch",
+                               depleted_goal_immediate_switch_, true);
+    private_node_handle_.param("depleted_goal_gain_threshold",
+                               depleted_goal_gain_threshold_, 0.25);
+    private_node_handle_.param("depleted_challenger_gain_minimum",
+                               depleted_challenger_gain_minimum_, 0.10);
     private_node_handle_.param("gain_ema_alpha", gain_ema_alpha_, 0.35);
     private_node_handle_.param("fulfillment_margin_discount",
                                fulfillment_margin_discount_, 0.10);
@@ -614,6 +622,8 @@ class PathUtilityEvaluator {
         std::min(evidence_maximum_, disruptive_evidence_required_));
     minimum_challenger_observations_ =
         std::max(2, minimum_challenger_observations_);
+    challenger_family_match_distance_ =
+        std::max(goal_match_distance_, challenger_family_match_distance_);
     same_goal_direct_radius_ = std::max(0.05, same_goal_direct_radius_);
     intra_cluster_switch_margin_ =
         std::max(0.0, intra_cluster_switch_margin_);
@@ -641,6 +651,10 @@ class PathUtilityEvaluator {
         strong_normal_hold_time_,
         std::min(disruptive_hold_time_, strong_disruptive_hold_time_));
     accepted_gain_minimum_ = std::max(0.05, accepted_gain_minimum_);
+    depleted_goal_gain_threshold_ =
+        std::max(0.0, depleted_goal_gain_threshold_);
+    depleted_challenger_gain_minimum_ =
+        std::max(0.0, depleted_challenger_gain_minimum_);
     gain_ema_alpha_ = std::max(0.01, std::min(1.0, gain_ema_alpha_));
     fulfillment_margin_discount_ =
         std::max(0.0, fulfillment_margin_discount_);
@@ -1317,6 +1331,7 @@ class PathUtilityEvaluator {
 
   void resetPendingGoalSwitch() {
     pending_goal_switch_ = false;
+    pending_goal_switch_frontier_id_ = 0U;
     pending_goal_switch_cluster_id_ = 0U;
     pending_goal_evidence_ = 0;
     pending_goal_observations_ = 0;
@@ -1411,9 +1426,19 @@ class PathUtilityEvaluator {
   const Evaluation* bestSwitchCandidate(
       const std::vector<Evaluation>& values, const ros::Time& now) const {
     const Evaluation* best = nullptr;
+    const Evaluation* current = nullptr;
     for (const Evaluation& value : values) {
       if (matchesActiveExact(value.goal.pose)) {
-        if (best == nullptr) best = &value;
+        current = &value;
+        continue;
+      }
+      // Nearby samples are endpoint jitter of the active branch, not real
+      // challengers.  Skipping them here prevents a near duplicate from being
+      // ranked first and then hiding the next genuinely different branch.
+      if (active_goal_ &&
+          pointDistance(value.goal.pose.position,
+                        active_goal_pose_.pose.position) <=
+              same_goal_direct_radius_) {
         continue;
       }
       if (abandonedGoalCooldownRemaining(value, now) > 0.0) continue;
@@ -1426,7 +1451,7 @@ class PathUtilityEvaluator {
         best = &value;
       }
     }
-    return best;
+    return best != nullptr ? best : current;
   }
 
   double informationEfficiency(const Evaluation& value) const {
@@ -1842,12 +1867,17 @@ class PathUtilityEvaluator {
 
   bool matchesPendingGoalSwitch(const Evaluation& candidate) const {
     if (!pending_goal_switch_) return false;
+    const double distance = pointDistance(candidate.goal.pose.position,
+                                          pending_goal_switch_pose_.position);
+    if (candidate.frontier_id != 0U &&
+        candidate.frontier_id == pending_goal_switch_frontier_id_ &&
+        distance <= challenger_family_match_distance_) {
+      return true;
+    }
     if (candidate.cluster_id != 0U &&
         candidate.cluster_id == pending_goal_switch_cluster_id_) {
       return true;
     }
-    const double distance = pointDistance(candidate.goal.pose.position,
-                                          pending_goal_switch_pose_.position);
     return distance <= goal_match_distance_;
   }
 
@@ -1963,6 +1993,7 @@ class PathUtilityEvaluator {
     } else {
       pending_goal_switch_ = true;
       pending_goal_switch_pose_ = best->goal.pose;
+      pending_goal_switch_frontier_id_ = best->frontier_id;
       pending_goal_switch_cluster_id_ = best->cluster_id;
       pending_goal_evidence_ = 0;
       pending_goal_observations_ = 1;
@@ -2087,6 +2118,23 @@ class PathUtilityEvaluator {
         0.0, std::min(1.0, 1.0 - active_goal_gain_ema_ /
                                    std::max(1e-6, fulfillment_reference)));
 
+    const double challenger_gain = best->goal_gain + best->path_gain;
+    if (depleted_goal_immediate_switch_ &&
+        active_goal_gain_ema_ <= depleted_goal_gain_threshold_ &&
+        challenger_gain >= depleted_challenger_gain_minimum_) {
+      resetPendingGoalSwitch();
+      last_commit_progress_ = 1.0;
+      last_commitment_cost_ = 0.0;
+      last_switch_advantage_ = best->utility - current->utility;
+      last_switch_margin_ = 0.0;
+      goal_switch_state_ =
+          "当前目标收益耗尽，立即释放：Gcur=" +
+          fixedNumber(active_goal_gain_ema_) + "<=" +
+          fixedNumber(depleted_goal_gain_threshold_) +
+          "，Gnew=" + fixedNumber(challenger_gain);
+      return best;
+    }
+
     const double direct_goal_distance = pointDistance(
         best->goal.pose.position, active_goal_pose_.pose.position);
     if (direct_goal_distance <= same_goal_direct_radius_) {
@@ -2164,6 +2212,7 @@ class PathUtilityEvaluator {
     } else {
       pending_goal_switch_ = true;
       pending_goal_switch_pose_ = best->goal.pose;
+      pending_goal_switch_frontier_id_ = best->frontier_id;
       pending_goal_switch_cluster_id_ = best->cluster_id;
       pending_goal_evidence_ = 0;
       pending_goal_observations_ = 1;
@@ -3181,6 +3230,7 @@ class PathUtilityEvaluator {
   bool pending_goal_switch_ = false;
   geometry_msgs::Pose pending_goal_switch_pose_;
   std::uint64_t pending_goal_switch_cluster_id_ = 0;
+  std::uint64_t pending_goal_switch_frontier_id_ = 0;
   int pending_goal_evidence_ = 0;
   int pending_goal_observations_ = 0;
   std::string goal_switch_state_ = "等待候选";
@@ -3288,6 +3338,7 @@ class PathUtilityEvaluator {
   int normal_evidence_required_ = 2;
   int disruptive_evidence_required_ = 3;
   int minimum_challenger_observations_ = 2;
+  double challenger_family_match_distance_ = 1.50;
   double same_goal_direct_radius_ = 0.25;
   double intra_cluster_switch_margin_ = 0.15;
   double qualified_switch_bonus_ = 0.15;
@@ -3304,6 +3355,9 @@ class PathUtilityEvaluator {
   double strong_normal_hold_time_ = 1.00;
   double strong_disruptive_hold_time_ = 1.50;
   double accepted_gain_minimum_ = 0.50;
+  bool depleted_goal_immediate_switch_ = true;
+  double depleted_goal_gain_threshold_ = 0.25;
+  double depleted_challenger_gain_minimum_ = 0.10;
   double gain_ema_alpha_ = 0.35;
   double fulfillment_margin_discount_ = 0.10;
   double information_efficiency_tie_threshold_ = 0.10;
